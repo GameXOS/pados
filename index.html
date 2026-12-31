@@ -7,7 +7,7 @@
     <meta name="description" content="A GitHub Pages web TV interface for organizing channels, opening the GameXOS YouTube channel, importing legal IPTV playlists, and playing live HLS streams." />
     <link rel="icon" href="assets/logo.svg" type="image/svg+xml" />
     <link rel="preload" as="image" href="assets/quantum.webp" />
-    <link rel="stylesheet" href="styles.css?v=games8" />
+    <link rel="stylesheet" href="styles.css?v=quiet9" />
   <link rel="preconnect" href="https://tv8.daioncdn.net" crossorigin />
   </head>
   <body>
@@ -108,6 +108,12 @@
             </div>
             <button id="fullscreen-button" class="liquid-button fullscreen-button" type="button" aria-label="Toggle full screen">⛶ Full screen</button>
           </div>
+          <details id="quiet-options">
+            <summary>Reklam kontrolleri <span id="quiet-status" role="status"></span> <span id="sponsor-status" role="status"></span></summary>
+            <label><input type="checkbox" id="quiet"> İşaretli canlı yayın reklamlarında sesi kapat (HLS.js)</label>
+            <label><input type="checkbox" id="sponsors"> YouTube videolarında sponsor bölümlerini atla (SponsorBlock)</label>
+            <small>SponsorBlock açıkken video kimliğinin SHA-256 özetinin ilk dört karakteri sponsor.ajay.app adresine gönderilir. YouTube’un kendi reklamlarını kaldırmaz.</small>
+          </details>
           <form id="yt-tools">
             <nav><a href="https://www.youtube.com/" target="_blank" rel="noopener">▶ YouTube</a>
             <a id="youtube-open-button" href="https://www.youtube.com/@GameXOS" target="_blank" rel="noopener">@GameXOS ↗</a></nav>
@@ -127,6 +133,6 @@
     <template id="channel-template"><button class="channel-item" type="button" role="option"><span class="channel-logo" aria-hidden="true"></span><span class="channel-copy"><strong></strong><small></small></span><span class="channel-badge"></span></button></template>
     <script src="assets/hls.min.js" async></script>
     <script src="assets/tr.js" defer></script>
-    <script src="app.js?v=games8" defer></script>
+    <script src="app.js?v=quiet9" defer></script>
   </body>
 </html>

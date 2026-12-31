@@ -101,7 +101,7 @@ const chips = document.querySelectorAll('.chip');
 const player = document.querySelector('#tv-player');
 const youtubePanel = document.querySelector('#youtube-panel');
 const youtubeOpenButton = document.querySelector('#youtube-open-button');
-const youtubeFrame = document.querySelector('#youtube-frame');
+let youtubeFrame = document.querySelector('#youtube-frame');
 const playerEmpty = document.querySelector('#player-empty');
 const playerTitle = document.querySelector('#player-title');
 const channelMeta = document.querySelector('#channel-meta');
@@ -167,6 +167,90 @@ function renderChannels() {
     if(cursor<visibleChannels.length && channelList.scrollHeight-channelList.scrollTop-channelList.clientHeight<700)batch();
   };
 }
+const quiet = document.querySelector('#quiet');
+const sponsors = document.querySelector('#sponsors');
+const sponsorStatus = document.querySelector('#sponsor-status');
+const quietStatus = document.querySelector('#quiet-status');
+for (const box of [quiet,sponsors]) {
+  box.checked = localStorage.getItem('hub-'+box.id)==='1';
+  box.addEventListener('change',()=>localStorage.setItem('hub-'+box.id,box.checked?'1':'0'));
+}
+let mutedByHub=false, releaseTimer;
+function restoreAudio(){
+  clearTimeout(releaseTimer);
+  if(mutedByHub) player.muted=false;
+  mutedByHub=false;
+  quietStatus.textContent='';
+}
+quiet.onchange=restoreAudio;
+function handleBreak(tags){
+  if(!quiet.checked)return;
+  for(const [tag,attributes=''] of tags){
+    const key=tag.replace(/^#?(EXT-X-)?/,'');
+    if(key==='CUE-IN'){restoreAudio();continue;}
+    if(key!=='CUE-OUT'&&key!=='CUE-OUT-CONT')continue;
+    if(!player.muted){
+      player.muted=true;
+      mutedByHub=true;
+    }
+    const seconds=Number(attributes.match(/^(?:Duration=)?([0-9.]+)$/i)?.[1]);
+    clearTimeout(releaseTimer);
+    releaseTimer=setTimeout(restoreAudio,1000*(seconds>0?Math.min(300,seconds):120));
+    quietStatus.textContent='Reklam aralığı • sessiz';
+  }
+}
+let videoKey='', sponsorTimer, sponsorGeneration=0, ytApi, embeddedPlayer;
+function stopSponsor(){
+  sponsorGeneration++;
+  clearInterval(sponsorTimer);
+  sponsorStatus.textContent='';
+}
+function youtubeApi(){
+  if(window.YT?.Player)return Promise.resolve(window.YT);
+  if(!ytApi)ytApi=new Promise((resolve,reject)=>{
+    window.onYouTubeIframeAPIReady=()=>resolve(window.YT);
+    const script=document.createElement('script');
+    script.src='https://www.youtube.com/iframe_api';
+    script.onerror=()=>{ytApi=null;reject(new Error('YouTube API'));};
+    document.head.append(script);
+  });
+  return ytApi;
+}
+async function watchSponsors(){
+  stopSponsor();
+  if(!sponsors.checked||!videoKey)return;
+  const generation=sponsorGeneration, id=videoKey;
+  sponsorStatus.textContent='SponsorBlock aranıyor…';
+  try{
+    const hash=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(id)));
+    const prefix=Array.from(hash.slice(0,2),v=>v.toString(16).padStart(2,'0')).join('');
+    const response=await fetch('https://sponsor.ajay.app/api/skipSegments/'+prefix+'?categories=%5B%22sponsor%22%5D');
+    if(!response.ok&&response.status!==404)throw new Error('SponsorBlock');
+    const list=response.ok?await response.json():[];
+    if(generation!==sponsorGeneration)return;
+    const marks=(list.find(v=>v.videoID===id)?.segments||[]).filter(v=>v.category==='sponsor'&&v.actionType==='skip'&&Array.isArray(v.segment)&&v.segment.every(Number.isFinite)&&v.segment[0]>=0&&v.segment[1]>v.segment[0]);
+    if(!marks.length){sponsorStatus.textContent='İşaretli sponsor bölümü yok';return;}
+    const api=await youtubeApi();
+    if(generation!==sponsorGeneration)return;
+    if(!embeddedPlayer)embeddedPlayer=new api.Player(youtubeFrame);
+    sponsorStatus.textContent=marks.length+' sponsor bölümü';
+    sponsorTimer=setInterval(()=>{
+      if(embeddedPlayer.getPlayerState?.()!==1||embeddedPlayer.getVideoData?.().video_id!==id)return;
+      const t=embeddedPlayer.getCurrentTime();
+      const i=marks.findIndex(({segment:[start,end]})=>start<=t&&t<end&&end<=embeddedPlayer.getDuration()+1);
+      if(i>=0){
+        embeddedPlayer.seekTo(marks[i].segment[1],true);
+        marks.splice(i,1);
+        sponsorStatus.textContent='Sponsor bölümü atlandı';
+      }
+      if(!marks.length)clearInterval(sponsorTimer);
+    },400);
+  }catch{
+    if(generation===sponsorGeneration)sponsorStatus.textContent='SponsorBlock bağlantısı kurulamadı';
+  }
+}
+sponsors.onchange=watchSponsors;
+
 let playId = 0;
 const fallback = document.querySelector('#tv8-fallback');
 let startupTimer;
@@ -212,6 +296,9 @@ function playSource(source, attempt = 0) {
     }
     if (!Hls.isSupported()) { retryNative(); return; }
     const hls = hlsInstance = new Hls({startLevel:0,capLevelToPlayerSize:true,backBufferLength:15});
+    hls.on(Hls.Events.FRAG_CHANGED,(_,data)=>{
+      if(id===playId)handleBreak(data.frag.tagList||[]);
+    });
     hls.on(Hls.Events.MANIFEST_PARSED,begin);
     hls.on(Hls.Events.ERROR,(_,data)=>{
       if (id !== playId || !data.fatal) return;
@@ -226,6 +313,7 @@ function playSource(source, attempt = 0) {
   }
 }
 function clearPlayer() {
+  restoreAudio();
   playId++;
   nativeFailure=null;
   clearTimeout(startupTimer);
@@ -243,6 +331,16 @@ function toggleYoutubePanel(channel) {
   const isYoutube = channel?.type === 'youtube';
   youtubePanel.classList.toggle('is-hidden', !isYoutube);
   player.classList.toggle('is-hidden', isYoutube);
+  stopSponsor();
+  videoKey='';
+  if(embeddedPlayer){
+    const fresh=youtubeFrame.cloneNode(false);
+    fresh.src='about:blank';
+    embeddedPlayer.destroy();
+    embeddedPlayer=null;
+    youtubeFrame=fresh;
+    youtubePanel.append(fresh);
+  }
   youtubeFrame.hidden=true;
   if(youtubeFrame.src!=='about:blank') youtubeFrame.src='about:blank';
 }
@@ -262,7 +360,9 @@ document.querySelector('#yt-tools').addEventListener('submit',event=>{
   }
   selectChannel(youtubeChannel);
   youtubeFrame.hidden=false;
-  youtubeFrame.src='https://www.youtube.com/embed/'+id+'?playsinline=1&autoplay=1';
+  youtubeFrame.src='https://www.youtube.com/embed/'+id+'?playsinline=1&autoplay=1&enablejsapi=1&origin='+encodeURIComponent(location.origin);
+  videoKey=id;
+  watchSponsors();
   channelMeta.textContent='YouTube • '+id;
   playerCard.scrollIntoView({block:'center'});
 });
