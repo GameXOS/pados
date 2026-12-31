@@ -3,10 +3,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>YouTube Live TV Hub</title>
+    <title>QuantumXOS • YouTube Live TV Hub</title>
     <meta name="description" content="A GitHub Pages web TV interface for organizing channels, opening the GameX T U R K YouTube channel, importing legal IPTV playlists, and playing live HLS streams." />
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
-    <link rel="icon" href="assets/logo.svg" type="image/svg+xml" />
+    <link rel="preload" as="image" href="assets/quantum.webp" />
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
@@ -17,8 +17,8 @@
       <button class="boot-audio-button" type="button">START BOOT WITH AUDIO</button>
       <section class="boot-scene boot-scene-loader" aria-label="System startup sequence">
         <div class="boot-loader-card">
-          <img src="assets/logo.svg" alt="" class="boot-loader-logo" />
-          <p class="boot-loader-title">İSTEK OS</p>
+          <img src="assets/quantum.webp" alt="" class="boot-loader-logo" />
+          <p class="boot-loader-title">QuantumXOS</p>
           <div class="boot-progress"><span></span></div>
           <p class="boot-loader-status">BOOTING DISPLAY CORE...</p>
         </div>
@@ -40,17 +40,17 @@
         <div class="kill-screen-text" data-text="KILL SCREEN">KILL SCREEN</div>
         <div class="kill-screen-subtitle">SIGNAL LOST • NO BOOT • NOTHING FOUND</div>
       </section>
-      <section class="boot-scene boot-scene-istek" aria-label="İstek Mersin Koleji logo materializing after glitch">
+      <section class="boot-scene boot-scene-quantum" aria-label="QuantumXOS logo materializing after glitch">
         <div class="materialize-field">
-          <img src="assets/logo.svg" alt="Mersin İstek Okulları logo" class="boot-istek-logo" />
-          <p class="boot-caption">İSTEK MERSİN KOLEJİ</p>
+          <img src="assets/quantum.webp" alt="QuantumXOS" class="boot-quantum-logo" />
+          <p class="boot-caption">LIVE TV HUB</p>
         </div>
       </section>
     </div>
     <div class="app-shell">
       <aside class="sidebar" aria-label="Channel browser">
         <header class="brand-card">
-          <img src="assets/logo.svg" alt="Mersin İstek Okulları logo" class="brand-logo" />
+          <img src="assets/quantum.webp" alt="QuantumXOS" class="brand-logo" />
           <div><p class="eyebrow">GitHub Pages IPTV Player</p><h1>YouTube TV Hub</h1></div>
         </header>
         <section class="search-panel" aria-labelledby="search-title">
@@ -83,15 +83,15 @@
         </section>
         <section class="player-card" aria-labelledby="player-title">
           <div class="player-frame">
-            <video id="tv-player" controls playsinline poster="assets/logo.svg"></video>
+            <video id="tv-player" controls playsinline poster="assets/quantum.webp"></video>
             <div id="youtube-panel" class="youtube-panel is-hidden" aria-label="Interactive YouTube channel site">
               <div class="youtube-browser" role="group" aria-label="YouTube-style browser for GameX T U R K">
                 <div class="youtube-topbar"><span class="youtube-mark">▶</span><strong>YouTube</strong><span class="youtube-search">Search</span><a id="youtube-open-button" class="youtube-button" href="https://www.youtube.com/@GameX_T_U_R_K" target="_blank" rel="noopener noreferrer">Open channel</a></div>
                 <iframe id="youtube-frame" title="GameX T U R K YouTube channel" src="https://www.youtube.com/@GameX_T_U_R_K" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
-                <div class="youtube-fallback"><img src="assets/logo.svg" alt="" /><h3>YouTube channel</h3><p>Browse the GameX T U R K channel inside this TV slot. If YouTube blocks embedded channel pages on your browser, use the Open channel button.</p></div>
+                <div class="youtube-fallback"><img src="assets/quantum.webp" alt="" /><h3>YouTube channel</h3><p>Browse the GameX T U R K channel inside this TV slot. If YouTube blocks embedded channel pages on your browser, use the Open channel button.</p></div>
               </div>
             </div>
-            <div id="player-empty" class="player-empty"><img src="assets/logo.svg" alt="" /><p>Select the YouTube channel, paste an HLS/M3U8 URL, or import a legal playlist.</p></div>
+            <div id="player-empty" class="player-empty"><img src="assets/quantum.webp" alt="" /><p>Select the YouTube channel, paste an HLS/M3U8 URL, or import a legal playlist.</p></div>
             <div class="liquid-controls liquid-channel-controls" aria-label="Channel controls">
               <button id="previous-channel-button" class="liquid-button" type="button" aria-label="Previous channel">‹</button>
               <button id="next-channel-button" class="liquid-button" type="button" aria-label="Next channel">›</button>
