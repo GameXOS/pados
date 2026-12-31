@@ -7,6 +7,6 @@ plan.json içindeki default boşsa telefondaki Download/NightXTV/playlist.txt ku
 
     {"logo":true,"default":[],"daily":{"08:00":["ready/sabah.mp4","ads/ara.mp4"],"18:00":["programs/aksam.mp4"]}}
 
-daily doluysa son başlayan kuşak gece yarısından sonra da geçerlidir. ready, ads ve programs telefondadır. media/klip.mp4 depodan indirilir (50 MB altı kısa klipler). Uyumlu H.264 ve AAC dosyalarını kullanın. logo.png için logo seçeneği yeniden kodlama gerektirir. En az 120 saniye arayla liste sonunda başarılı plan kontrol edilir. Liste tekrarında kısa bağlantı kesintisi olabilir. Hata durumunda FFmpeg tekrar denenir. Owncast otomatik başlatılmaz.
+daily doluysa son başlayan kuşak gece yarısından sonra da geçerlidir. ready, ads ve programs telefondadır. media/klip.mp4 depodan indirilir (50 MB altı kısa klipler). Uyumlu H.264 ve AAC dosyalarını kullanın. logo.png için logo seçeneği yeniden kodlama gerektirir. Liste aynı bağlantıda süresiz döner. Plan yaklaşık 120 saniyede bir kontrol edilir. Plan değişirse FFmpeg yeniden bağlanır ve kısa bir kesinti olabilir. FFmpeg kapanırsa 15 saniye sonra tekrar denenir. Owncast ve ngrok açık kalmalıdır.
 
 İsteğe bağlı Actions değişkeni NIGHTX_PUBLIC_URL için herkese açık HTTPS Owncast kök adresini girin. Saatlik kontrol /api/status okur. Kontrol hatası planı engellemez.

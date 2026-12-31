@@ -80,12 +80,41 @@ def run():
         except Exception as e: print('Son yerel plan kullanılıyor',type(e).__name__)
         playlist,logo=current
         if not playlist.is_file():sys.exit('Yerel liste bulunamadı')
-        cmd=['ffmpeg','-nostdin','-loglevel','quiet','-stats','-re','-f','concat','-safe','0','-i',str(playlist)]
+        cmd=['ffmpeg','-nostdin','-loglevel','quiet','-stats','-re','-stream_loop','-1','-f','concat','-safe','0','-i',str(playlist)]
         if logo:
             cmd+=['-i',str(logo),'-filter_complex','[1:v]scale=170:-1[l];[0:v][l]overlay=main_w*0.04:main_h*0.05','-c:v','libx264','-preset','ultrafast','-crf','22']
         else:cmd+=['-c:v','copy']
-        code=subprocess.call(cmd+['-c:a','aac','-f','flv','rtmp://127.0.0.1:1935/live/'+key])
-        if code:
-            print('FFmpeg durdu. 30 sn sonra yeniden denenecek.')
-            time.sleep(30)
-if __name__=='__main__':run()
+        cmd+=['-c:a','aac','-f','flv','rtmp://127.0.0.1:1935/live/'+key]
+        def signature(pair):
+            return pair[0].read_bytes(),pair[1]
+        active=signature(current)
+        proc=subprocess.Popen(cmd)
+        try:
+            while proc.poll() is None:
+                try:
+                    proc.wait(timeout=10)
+                except subprocess.TimeoutExpired:
+                    if time.monotonic()<refresh: continue
+                    refresh=time.monotonic()+120
+                    try:
+                        candidate=prepare()
+                        if signature(candidate)!=active:
+                            current=candidate
+                            print('Plan değişti. Yeni listeye geçiliyor.')
+                            break
+                    except Exception as e:
+                        print('Mevcut liste devam ediyor.',type(e).__name__)
+            else:
+                print('FFmpeg durdu. 15 sn sonra yeniden denenecek.')
+                time.sleep(15)
+        finally:
+            if proc.poll() is None:
+                proc.terminate()
+                try: proc.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+                    proc.wait()
+
+if __name__=='__main__':
+    try: run()
+    except KeyboardInterrupt: print('Yayın durduruldu.')
