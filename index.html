@@ -7,7 +7,7 @@
     <meta name="description" content="A GitHub Pages web TV interface for organizing channels, opening the GameX T U R K YouTube channel, importing legal IPTV playlists, and playing live HLS streams." />
     <link rel="icon" href="assets/logo.svg" type="image/svg+xml" />
     <link rel="preload" as="image" href="assets/quantum.webp" />
-    <link rel="stylesheet" href="styles.css?v=quantum6" />
+    <link rel="stylesheet" href="styles.css?v=world7" />
   <link rel="preconnect" href="https://tv8.daioncdn.net" crossorigin />
   </head>
   <body>
@@ -56,6 +56,12 @@
         </header>
         <section class="search-panel" aria-labelledby="search-title">
           <div class="quick-tv"><button id="tv8-inline" type="button">▶ TV8 Canlı</button><span>Hub oynatıcısı</span></div>
+          <nav class="countries" aria-label="Ülke seç">
+            <button data-country="tr" aria-pressed="true">Türkiye</button>
+            <button data-country="us" aria-pressed="false">ABD</button>
+            <button data-country="ir" aria-pressed="false">İran</button>
+            <button data-country="bh" aria-pressed="false">Bahreyn</button>
+          </nav>
           <h2 id="search-title">Find channels</h2>
           <label class="sr-only" for="channel-search">Search by channel name, genre, or language</label>
           <input id="channel-search" type="search" placeholder="Search TRT, ATV, Haber…" autocomplete="off" />
@@ -71,7 +77,7 @@
         </section>
         <section class="channel-list-panel" aria-labelledby="channels-title">
           <div class="panel-heading"><h2 id="channels-title">Channels</h2><span id="channel-count">0</span></div>
-          <div id="channel-list" class="channel-list" role="listbox" aria-label="Türksat channel list"></div>
+          <div id="channel-list" class="channel-list" role="listbox" aria-label="Channel list"></div>
         </section>
       </aside>
       <main class="main-stage">
@@ -110,7 +116,7 @@
         <section class="tools-grid" aria-label="Stream tools">
           <form id="stream-form" class="tool-card"><h3>Play a live stream URL</h3><p>Paste an official HLS (.m3u8), MP4, or browser-supported stream URL.</p><label for="stream-name">Channel name</label><input id="stream-name" type="text" placeholder="My Türksat Stream" /><label for="stream-url">Stream URL</label><input id="stream-url" type="url" placeholder="https://example.com/live/channel.m3u8" required /><button type="submit">Play stream</button></form>
           <form id="playlist-form" class="tool-card"><h3>Import M3U playlist</h3><p>Add legal IPTV channels from a local M3U file exported by your provider or tuner.</p><label for="playlist-file">M3U playlist</label><input id="playlist-file" type="file" accept=".m3u,.m3u8,audio/x-mpegurl,application/vnd.apple.mpegurl" /><button type="submit">Import playlist</button></form>
-          <div class="tool-card internet-card"><h3>Add Turkish internet TV</h3><p>Public channels are ready on startup. Refresh without stopping playback.</p><button id="remote-playlist-button" type="button">Load public streams</button><small id="remote-playlist-status">Source: iptv-org Turkey public playlist</small></div>
+          <div class="tool-card internet-card"><h3>Live TV • IPTV-Org</h3><p>Seçtiğin ülkenin listesini yayını durdurmadan yenile.</p><button id="remote-playlist-button" type="button">Load public streams</button><small id="remote-playlist-status">Source: iptv-org Turkey public playlist</small></div>
           <div class="tool-card connection-card"><h3>Wi‑Fi / Bluetooth notes</h3><ul><li>Wi‑Fi can carry IPTV streams from official broadcasters, apps, or LAN tuners.</li><li>Bluetooth is for nearby device pairing and cannot carry Türksat satellite broadcast signals.</li><li>To receive every satellite channel, connect a DVB‑S2 dish/tuner and expose legal streams over LAN.</li></ul></div>
         </section>
       </main>
@@ -118,6 +124,6 @@
     <template id="channel-template"><button class="channel-item" type="button" role="option"><span class="channel-logo" aria-hidden="true"></span><span class="channel-copy"><strong></strong><small></small></span><span class="channel-badge"></span></button></template>
     <script src="assets/hls.min.js" async></script>
     <script src="assets/tr.js" defer></script>
-    <script src="app.js?v=quantum6" defer></script>
+    <script src="app.js?v=world7" defer></script>
   </body>
 </html>

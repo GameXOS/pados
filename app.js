@@ -123,10 +123,14 @@ const volumeDownButton = document.querySelector('#volume-down-button');
 const fullscreenButton = document.querySelector('#fullscreen-button');
 let hlsInstance = null;
 
+const countries = {tr:'Türkiye',us:'ABD',ir:'İran',bh:'Bahreyn'};
+const catalogs = new Map();
+let country = 'tr';
+function currentList(){return country==='tr'?state.channels:catalogs.get(country)||[];}
 function normalize(value) { return value.toLocaleLowerCase('tr-TR'); }
 function getVisibleChannels() {
   const query = normalize(state.query.trim());
-  return state.channels.filter((channel) => {
+  return currentList().filter((channel) => {
     const searchable = normalize(`${channel.name} ${channel.category} ${channel.language} ${channel.note || ''}`);
     return (state.filter === 'all' || channel.category === state.filter) && (!query || searchable.includes(query));
   });
@@ -135,9 +139,12 @@ function getInitials(name) { return name.split(/\s+/).filter(Boolean).slice(0, 2
 function setSignal(message) { signalLabel.textContent = message; }
 function renderChannels() {
   const visibleChannels = getVisibleChannels();
-  const fragment = document.createDocumentFragment();
-  channelCount.textContent = `${visibleChannels.length}/${state.channels.length}`;
-  visibleChannels.forEach((channel) => {
+
+  channelCount.textContent = `${visibleChannels.length}/${currentList().length}`;
+  let cursor=0;
+  const batch=()=>{
+  const fragment=document.createDocumentFragment();
+  visibleChannels.slice(cursor,cursor+80).forEach((channel) => {
     const item = channelTemplate.content.firstElementChild.cloneNode(true);
     item.dataset.name = channel.name;
     item.classList.toggle('is-selected', state.selectedChannel?.name === channel.name);
@@ -148,7 +155,15 @@ function renderChannels() {
     item.addEventListener('click', () => selectChannel(channel));
     fragment.append(item);
   });
-  channelList.replaceChildren(fragment);
+  cursor+=80;
+  channelList.append(fragment);
+  };
+  channelList.replaceChildren();
+  channelList.scrollTop=0;
+  batch();
+  channelList.onscroll=()=>{
+    if(cursor<visibleChannels.length && channelList.scrollHeight-channelList.scrollTop-channelList.clientHeight<700)batch();
+  };
 }
 let playId = 0;
 const fallback = document.querySelector('#tv8-fallback');
@@ -213,7 +228,7 @@ function clearPlayer() {
 }
 
 function getPlayableChannels() {
-  return state.channels.filter((channel) => channel.source);
+  return currentList().filter((channel) => channel.source);
 }
 
 function toggleYoutubePanel(channel) {
@@ -285,6 +300,7 @@ function selectChannel(channel) {
   channelList.querySelector('[data-name="'+CSS.escape(channel.name)+'"]')?.classList.add('is-selected');
 }
 function upsertChannel(channel) {
+  if(country!=='tr')switchCountry('tr');
   const existingIndex = state.channels.findIndex((item) => item.name === channel.name);
   if (existingIndex >= 0) { state.channels[existingIndex] = { ...state.channels[existingIndex], ...channel }; return state.channels[existingIndex]; }
   state.channels.unshift(channel);
@@ -350,11 +366,61 @@ function mergePublic(rows) {
   state.channels=channels;
   if(state.selectedChannel?.publicRow) state.selectedChannel=names.get(state.selectedChannel.name)||state.selectedChannel;
   lastCatalog=serialized;
-  renderChannels();
+  if(country==='tr')renderChannels();
   return true;
 }
+const countryButtons = document.querySelectorAll('[data-country]');
+const pending = new Set();
+function directory(code,rows){
+  const unique=new Map();
+  for(const [name,source,category] of rows){
+    if(!/^https:\/\//i.test(source)||/adult|xxx|casino|betting|gambling|poker|erotic/i.test(name+' '+category)||unique.has(name))continue;
+    unique.set(name,{name:name+' · '+countries[code],source,category,language:countries[code],note:'IPTV-Org',sourceLabel:'IPTV-Org'});
+  }
+  if(!unique.size) throw new Error('Empty playlist');
+  catalogs.set(code,[...unique.values()]);
+}
+function status(){
+  remotePlaylistButton.disabled=pending.has(country);
+  remotePlaylistStatus.textContent=countries[country]+' · '+currentList().length+' kanal'+(pending.has(country)?' · Yükleniyor…':'');
+}
+async function foreign(code,refresh){
+  if(pending.has(code))return;
+  pending.add(code);
+  status();
+  const controller=new AbortController();
+  const timeout=setTimeout(()=>controller.abort(),8000);
+  try{
+    const url=refresh?'https://iptv-org.github.io/iptv/countries/'+code+'.m3u':'assets/'+code+'.json';
+    const response=await fetch(url,{signal:controller.signal});
+    if(!response.ok)throw new Error();
+    const rows=refresh?parseM3U(await response.text()).map(c=>[c.name,c.source,c.category]):await response.json();
+    directory(code,rows);
+    if(country===code)renderChannels();
+  }catch{
+    if(country===code) setSignal('Liste yüklenemedi');
+  }finally{
+    clearTimeout(timeout);
+    pending.delete(code);
+    status();
+  }
+}
+function switchCountry(code){
+  country=code;
+  countryButtons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.country===code)));
+  searchInput.value=state.query='';
+  state.filter='all';
+  chips.forEach(b=>{b.classList.toggle('is-active',b.dataset.filter==='all');b.hidden=code!=='tr' && ['National','Local','YouTube'].includes(b.dataset.filter);});
+  searchInput.placeholder=countries[code]+' kanallarında ara';
+  renderChannels();
+  status();
+  if(code!=='tr'&&!catalogs.has(code))foreign(code,false);
+}
+countryButtons.forEach(b=>b.onclick=()=>switchCountry(b.dataset.country));
 async function loadRemotePlaylists() {
+  if(country!=='tr')return foreign(country,true);
   if (remotePlaylistButton.disabled) return;
+  pending.add('tr');
   remotePlaylistButton.disabled=true;
   remotePlaylistStatus.textContent='Channels ready • checking for updates…';
   const controller=new AbortController();
@@ -368,10 +434,11 @@ async function loadRemotePlaylists() {
     remotePlaylistStatus.textContent=rows.length+' public entries • updated';
   } catch {
     remotePlaylistStatus.textContent='Refresh unavailable • existing list retained';
-  } finally { clearTimeout(timer); remotePlaylistButton.disabled=false; }
+  } finally { clearTimeout(timer);pending.delete('tr');status(); }
 }
 fallback.onclick=()=>selectChannel(state.selectedChannel);
 document.querySelector('#tv8-inline').onclick=()=>{
+  if(country!=='tr')switchCountry('tr');
   selectChannel(state.channels.find(c=>c.name==='TV8'));
   playerCard.scrollIntoView({block:'center'});
 };

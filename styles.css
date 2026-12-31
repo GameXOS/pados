@@ -442,3 +442,9 @@ body:has(.boot-screen[hidden]) .app-shell{animation:none!important}
 .youtube-fallback img{width:min(80%,32rem);height:auto;aspect-ratio:16/9;object-fit:contain}
 @keyframes quantum-in{from{opacity:.2;transform:scale(1.09)}to{opacity:1;transform:scale(1)}}
 @media(prefers-reduced-motion:reduce){.brand-card .brand-logo{animation:none}}
+
+.countries{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:0 0 14px;background:#061329;border-radius:14px;padding:4px}
+.countries button{border:none;color:#cee3ff;font:inherit;font-weight:650;font-size:.82rem;min-height:42px;border-radius:11px;cursor:pointer;background:transparent;padding:0}
+.countries button[aria-pressed=true]{background:#255cc5;color:white}
+.countries button:hover{box-shadow:inset 0 0 0 1px #8ce5ff}
+.chip[hidden]{display:none}.channel-list{min-height:8rem}
