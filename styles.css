@@ -427,6 +427,6 @@ body:has(.boot-screen[hidden]) .app-shell{animation:none!important}
 .quick-tv a{color:inherit;font-size:.9rem}
 .channel-item{content-visibility:auto;contain-intrinsic-size:auto 75px}
 
-#tv8,#tv8-fallback:not([hidden]){display:inline-flex;align-items:center;justify-content:center;background:#be1439;color:#fff;font-weight:800;text-decoration:none;border-radius:14px;min-height:46px;padding:0 16px}
-#tv8-inline{background:#153755;padding:12px}
+#tv8-inline,#tv8-fallback:not([hidden]){display:inline-flex;align-items:center;justify-content:center;background:#be1439;color:#fff;font-weight:800;text-decoration:none;border-radius:14px;min-height:46px;padding:0 16px}
+.quick-tv span{font-size:.85rem;color:#bbd1eb}
 #tv8-fallback:not([hidden]){position:absolute;z-index:4;max-width:90%;text-align:center}
