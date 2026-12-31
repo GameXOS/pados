@@ -158,7 +158,7 @@ function playSource(source) {
     if (id !== playId) return;
     player.play().catch(() => { if (id === playId && !player.error) setSignal('Press play'); });
   };
-  if (/\.m3u8/i.test(source) && !player.canPlayType('application/vnd.apple.mpegurl')) {
+  if (/\.m3u8/i.test(source) && (!window.Hls || window.Hls.isSupported() || !player.canPlayType('application/vnd.apple.mpegurl'))) {
     if (!window.Hls) {
       const script = document.querySelector('script[src="assets/hls.min.js"]');
       const retry = () => { if (id === playId) playSource(source); };
