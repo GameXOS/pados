@@ -153,12 +153,12 @@ function renderChannels() {
 let playId = 0;
 const fallback = document.querySelector('#tv8-fallback');
 let startupTimer;
-function failedPlayback() {
+function failedPlayback(reason) {
   clearTimeout(startupTimer);
   setSignal('Stream unavailable');
   const tv8 = station(state.selectedChannel?.name || '') === 'tv8';
   fallback.hidden = !tv8;
-  channelMeta.textContent = tv8 ? 'TV8 bu tarayıcıda oynatılamadı. Yayıncı erişimi veya bağlantı sorunları buna neden olabilir.' : 'Stream blocked or offline. Try the broadcaster’s website.';
+  channelMeta.textContent = tv8 ? (reason || 'TV8 yayınına bağlantı kurulamadı. Yayıncı bu siteye erişim izni vermiyor olabilir.') : 'Stream blocked or offline. Try the broadcaster’s website.';
 }
 function playSource(source, nativeOnly = false) {
   clearPlayer();
@@ -410,7 +410,9 @@ favoriteButton.addEventListener('click', () => {
   favoriteButton.textContent=active?'★ Favorite':'☆ Favorite';
 });
 player.addEventListener('error', () => {
-  if (player.error && !hlsInstance && player.hasAttribute('src')) failedPlayback();
+  if (player.error && !hlsInstance && player.hasAttribute('src')) {
+    failedPlayback(player.error.code === 4 ? 'Tarayıcı TV8 canlı yayın kaynağını açamadı. Resmî yayın bağlantısını kullanabilirsin.' : undefined);
+  }
 });
 favoriteButton.disabled = true;
 let saved;

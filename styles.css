@@ -429,7 +429,7 @@ body:has(.boot-screen[hidden]) .app-shell{animation:none!important}
 
 #tv8-inline,#tv8-fallback:not([hidden]){display:inline-flex;align-items:center;justify-content:center;background:#be1439;color:#fff;font-weight:800;text-decoration:none;border-radius:14px;min-height:46px;padding:0 16px}
 .quick-tv span{font-size:.85rem;color:#bbd1eb}
-#tv8-fallback:not([hidden]){position:absolute;z-index:4;max-width:90%;text-align:center}
+#tv8-fallback:not([hidden]){margin:.5rem;background:#244168;cursor:pointer;border:none;min-height:40px}
 
 .brand-card{display:grid;grid-template-columns:minmax(0,1fr);padding:0;overflow:hidden;gap:0}
 .brand-card>div{padding:.7rem 1rem}

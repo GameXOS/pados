@@ -7,7 +7,7 @@
     <meta name="description" content="A GitHub Pages web TV interface for organizing channels, opening the GameX T U R K YouTube channel, importing legal IPTV playlists, and playing live HLS streams." />
     <link rel="icon" href="assets/logo.svg" type="image/svg+xml" />
     <link rel="preload" as="image" href="assets/quantum.webp" />
-    <link rel="stylesheet" href="styles.css?v=quantum5" />
+    <link rel="stylesheet" href="styles.css?v=quantum6" />
   <link rel="preconnect" href="https://tv8.daioncdn.net" crossorigin />
   </head>
   <body>
@@ -85,7 +85,7 @@
         </section>
         <section class="player-card" aria-labelledby="player-title">
           <div class="player-frame">
-            <button id="tv8-fallback" type="button" hidden>↻ TV8’i yeniden dene</button>
+
             <video id="tv-player" controls playsinline poster="assets/quantum.webp"></video>
             <div id="youtube-panel" class="youtube-panel is-hidden" aria-label="Interactive YouTube channel site">
               <div class="youtube-browser" role="group" aria-label="YouTube-style browser for GameX T U R K">
@@ -105,7 +105,7 @@
             </div>
             <button id="fullscreen-button" class="liquid-button fullscreen-button" type="button" aria-label="Toggle full screen">⛶ Full screen</button>
           </div>
-          <div class="now-playing"><div><p class="eyebrow">Now playing</p><h3 id="player-title">No channel selected</h3><a hidden id="official-tv8" style="color:#77dfff" href="https://www.tv8.com.tr/canli-yayin" target="_blank" rel="noopener">TV8 resmî canlı yayını aç ↗</a><p id="channel-meta">Choose a channel from the list to start.</p></div><button id="favorite-button" type="button" class="ghost-button" aria-pressed="false">☆ Favorite</button></div>
+          <div class="now-playing"><div><p class="eyebrow">Now playing</p><h3 id="player-title">No channel selected</h3><a hidden id="official-tv8" style="color:#77dfff" href="https://www.tv8.com.tr/canli-yayin" target="_blank" rel="noopener">TV8 resmî canlı yayını aç ↗</a><button id="tv8-fallback" type="button" hidden>Tekrar dene</button><p id="channel-meta">Choose a channel from the list to start.</p></div><button id="favorite-button" type="button" class="ghost-button" aria-pressed="false">☆ Favorite</button></div>
         </section>
         <section class="tools-grid" aria-label="Stream tools">
           <form id="stream-form" class="tool-card"><h3>Play a live stream URL</h3><p>Paste an official HLS (.m3u8), MP4, or browser-supported stream URL.</p><label for="stream-name">Channel name</label><input id="stream-name" type="text" placeholder="My Türksat Stream" /><label for="stream-url">Stream URL</label><input id="stream-url" type="url" placeholder="https://example.com/live/channel.m3u8" required /><button type="submit">Play stream</button></form>
@@ -118,6 +118,6 @@
     <template id="channel-template"><button class="channel-item" type="button" role="option"><span class="channel-logo" aria-hidden="true"></span><span class="channel-copy"><strong></strong><small></small></span><span class="channel-badge"></span></button></template>
     <script src="assets/hls.min.js" async></script>
     <script src="assets/tr.js" defer></script>
-    <script src="app.js?v=quantum5" defer></script>
+    <script src="app.js?v=quantum6" defer></script>
   </body>
 </html>
