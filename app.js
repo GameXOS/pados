@@ -151,29 +151,50 @@ function renderChannels() {
   channelList.replaceChildren(fragment);
 }
 let playId = 0;
-function playSource(source) {
+const fallback = document.querySelector('#tv8-fallback');
+let startupTimer;
+function failedPlayback() {
+  clearTimeout(startupTimer);
+  setSignal('Stream unavailable');
+  const tv8 = station(state.selectedChannel?.name || '') === 'tv8';
+  fallback.hidden = !tv8;
+  channelMeta.textContent = tv8 ? 'TV8 burada açılamadı. Resmî canlı yayına geçebilirsin.' : 'Stream blocked or offline. Try the broadcaster’s website.';
+}
+function playSource(source, nativeOnly = false) {
   clearPlayer();
   const id = playId;
+  const nativeHls = player.canPlayType('application/vnd.apple.mpegurl');
+  const retryNative = () => {
+    if (id !== playId) return;
+    if (nativeHls && !nativeOnly) {
+      setSignal('Native HLS');
+      playSource(source, true);
+    } else {
+      clearPlayer();
+      failedPlayback();
+    }
+  };
+  if (station(state.selectedChannel?.name || '') === 'tv8') {
+    startupTimer = setTimeout(retryNative, 7000);
+  }
   const begin = () => {
     if (id !== playId) return;
-    player.play().catch(() => { if (id === playId && !player.error) setSignal('Press play'); });
+    player.play().catch(() => { if (id === playId && !player.error) { clearTimeout(startupTimer); setSignal('Press play'); } });
   };
-  if (/\.m3u8/i.test(source) && (!window.Hls || window.Hls.isSupported() || !player.canPlayType('application/vnd.apple.mpegurl'))) {
+  if (!nativeOnly && /\.m3u8/i.test(source)) {
     if (!window.Hls) {
       const script = document.querySelector('script[src="assets/hls.min.js"]');
       const retry = () => { if (id === playId) playSource(source); };
       script.addEventListener('load', retry, {once:true});
-      setTimeout(() => { if (id === playId && !window.Hls) setSignal('Reload player'); }, 5000);
+      setTimeout(() => { if (id === playId && !window.Hls) retryNative(); }, 5000);
       return;
     }
-    if (!Hls.isSupported()) { setSignal('HLS unavailable'); return; }
+    if (!Hls.isSupported()) { retryNative(); return; }
     const hls = hlsInstance = new Hls({startLevel:0,capLevelToPlayerSize:true,backBufferLength:15});
     hls.on(Hls.Events.MANIFEST_PARSED,begin);
     hls.on(Hls.Events.ERROR,(_,data)=>{
       if (id !== playId || !data.fatal) return;
-      setSignal('Stream unavailable');
-      channelMeta.textContent = 'Stream blocked or offline. Try the broadcaster’s website.';
-      clearPlayer();
+      retryNative();
     });
     hls.loadSource(source);
     hls.attachMedia(player);
@@ -184,6 +205,8 @@ function playSource(source) {
 }
 function clearPlayer() {
   playId++;
+  clearTimeout(startupTimer);
+  fallback.hidden = true;
   if (hlsInstance) { hlsInstance.destroy(); hlsInstance = null; }
   player.removeAttribute('src');
   player.load();
@@ -347,11 +370,11 @@ async function loadRemotePlaylists() {
     remotePlaylistStatus.textContent='Refresh unavailable • existing list retained';
   } finally { clearTimeout(timer); remotePlaylistButton.disabled=false; }
 }
-document.querySelector('#tv8').onclick=()=>{
+document.querySelector('#tv8-inline').onclick=()=>{
   selectChannel(state.channels.find(c=>c.name==='TV8'));
   playerCard.scrollIntoView({block:'center'});
 };
-player.addEventListener('playing',()=>setSignal('Live'));
+player.addEventListener('playing',()=>{clearTimeout(startupTimer);fallback.hidden=true;setSignal('Live');});
 playlistForm.addEventListener('submit', async (event) => {
   event.preventDefault();
   const file = playlistFile.files?.[0];
@@ -385,7 +408,9 @@ favoriteButton.addEventListener('click', () => {
   favoriteButton.setAttribute('aria-pressed',String(active));
   favoriteButton.textContent=active?'★ Favorite':'☆ Favorite';
 });
-player.addEventListener('error', () => { setSignal('Stream error'); channelMeta.textContent = 'The stream could not be played by this browser. Check that the URL is legal, online, and CORS-enabled.'; });
+player.addEventListener('error', () => {
+  if (player.error && !hlsInstance && player.hasAttribute('src')) failedPlayback();
+});
 favoriteButton.disabled = true;
 let saved;
 try{saved=JSON.parse(localStorage.getItem(catalogKey));}catch{}

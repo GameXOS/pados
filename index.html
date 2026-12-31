@@ -7,7 +7,7 @@
     <meta name="description" content="A GitHub Pages web TV interface for organizing channels, opening the GameX T U R K YouTube channel, importing legal IPTV playlists, and playing live HLS streams." />
     <link rel="icon" href="assets/logo.svg" type="image/svg+xml" />
     <link rel="icon" href="assets/logo.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="styles.css?v=fast2" />
+    <link rel="stylesheet" href="styles.css?v=tv8fix3" />
   <link rel="preconnect" href="https://tv8.daioncdn.net" crossorigin />
   </head>
   <body>
@@ -55,7 +55,7 @@
           <div><p class="eyebrow">GitHub Pages IPTV Player</p><h1>YouTube TV Hub</h1></div>
         </header>
         <section class="search-panel" aria-labelledby="search-title">
-          <div class="quick-tv"><button type="button" id="tv8">▶ TV8</button><a href="https://www.tv8.com.tr/canli-yayin" target="_blank" rel="noopener">TV8 • Resmî yayın ↗</a></div>
+          <div class="quick-tv"><a id="tv8" href="https://www.tv8.com.tr/canli-yayin" target="_blank" rel="noopener">▶ TV8 Canlı ↗</a><button id="tv8-inline" type="button">Hub’da izle</button></div>
           <h2 id="search-title">Find channels</h2>
           <label class="sr-only" for="channel-search">Search by channel name, genre, or language</label>
           <input id="channel-search" type="search" placeholder="Search TRT, ATV, Haber…" autocomplete="off" />
@@ -85,6 +85,7 @@
         </section>
         <section class="player-card" aria-labelledby="player-title">
           <div class="player-frame">
+            <a href="https://www.tv8.com.tr/canli-yayin" id="tv8-fallback" hidden target="_blank" rel="noopener">TV8 resmî yayınında izle ↗</a>
             <video id="tv-player" controls playsinline poster="assets/logo.svg"></video>
             <div id="youtube-panel" class="youtube-panel is-hidden" aria-label="Interactive YouTube channel site">
               <div class="youtube-browser" role="group" aria-label="YouTube-style browser for GameX T U R K">
@@ -117,6 +118,6 @@
     <template id="channel-template"><button class="channel-item" type="button" role="option"><span class="channel-logo" aria-hidden="true"></span><span class="channel-copy"><strong></strong><small></small></span><span class="channel-badge"></span></button></template>
     <script src="assets/hls.min.js" async></script>
     <script src="assets/tr.js" defer></script>
-    <script src="app.js?v=fast2" defer></script>
+    <script src="app.js?v=tv8fix3" defer></script>
   </body>
 </html>
