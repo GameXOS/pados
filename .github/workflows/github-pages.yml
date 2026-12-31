@@ -2,6 +2,9 @@ name: Deploy GitHub Pages site
 
 on:
   push:
+    paths-ignore:
+      - "nightxtv/**"
+      - ".github/workflows/nightxtv.yml"
     branches:
       - main
       - master

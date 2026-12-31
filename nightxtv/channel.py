@@ -1,0 +1,91 @@
+import datetime, getpass, json, re, subprocess, sys, time
+from pathlib import Path
+import urllib.parse
+from urllib.request import urlopen
+
+api='https://api.github.com/repos/GameXOS/pados/actions/workflows/nightxtv.yml/runs?branch=main&status=success&per_page=1'
+def read(url,limit=1000000):
+    with urlopen(url,timeout=20) as f:
+        data=f.read(limit+1)
+        if len(data)>limit: raise ValueError('Dosya çok büyük')
+        return data
+
+def validate(p):
+    if type(p['logo'])!=bool or not isinstance(p['daily'],dict): raise ValueError('plan')
+    for key in p['daily']:
+        datetime.time.fromisoformat(key)
+        if not re.fullmatch(r'\d\d:\d\d',key): raise ValueError(key)
+    for block in [p['default'],*p['daily'].values()]:
+        if not isinstance(block,list): raise ValueError('liste')
+        for name in block:
+            if not re.fullmatch(r'(ready|programs|ads|media)/[\w -][\w .-]*\.mp4',name):
+                raise ValueError(name)
+    return p
+
+def choose(p,now):
+    keys=sorted(p['daily'])
+    return p['daily'][max([k for k in keys if k<=now] or keys)] if keys else p['default']
+
+if __name__=='__main__' and sys.argv[1:]==['check']:
+    base=Path(__file__).resolve().parent
+    p=validate(json.loads((base/'plan.json').read_text()))
+    for block in [p['default'],*p['daily'].values()]:
+        for name in block:
+            if name.startswith('media/') and not (base/name).is_file(): raise ValueError(name)
+    if not (base/'logo.png').read_bytes().startswith(b'\x89PNG'): raise ValueError('PNG')
+    print('Plan OK',choose(p,'00:00'))
+    sys.exit()
+
+root=Path.home()/'storage/downloads/NightXTV'
+cache=Path.home()/'.nightx-sync'
+def prepare():
+    rev=json.loads(read(api))['workflow_runs'][0]['head_sha']
+    if not re.fullmatch('[0-9a-f]{40}',rev): raise ValueError('commit')
+    folder=cache/rev
+    folder.mkdir(parents=True,exist_ok=True)
+    def fetch(name):
+        path=folder/name
+        if not path.exists():
+            path.parent.mkdir(exist_ok=True)
+            data=read('https://raw.githubusercontent.com/GameXOS/pados/'+rev+'/nightxtv/'+urllib.parse.quote(name),50000000)
+            tmp=path.with_suffix('.tmp')
+            tmp.write_bytes(data)
+            tmp.replace(path)
+        return path
+    p=validate(json.loads(fetch('plan.json').read_text()))
+    now=datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=3))).strftime('%H:%M')
+    block=choose(p,now)
+    playlist=root/'playlist.txt'
+    if block:
+        paths=[fetch(n) if n.startswith('media/') else root/n for n in block]
+        if not all(f.is_file() for f in paths): raise ValueError('MP4 eksik')
+        playlist=folder/'active.txt'
+        playlist.write_text(''.join("file '"+str(f)+"'\n" for f in paths))
+    if not playlist.is_file(): raise ValueError('playlist.txt eksik')
+    return playlist,fetch('logo.png') if p['logo'] else None
+
+def run():
+    cache.mkdir(exist_ok=True)
+    current=(root/'playlist.txt',None)
+    if json.loads(read('http://127.0.0.1:8080/api/status'))['online']:
+        sys.exit('Yayın zaten açık. İkinci yayın başlatılmadı.')
+    key=getpass.getpass('Yeni yayın anahtarı: ').strip()
+    if not key or any(c.isspace() for c in key):sys.exit('Anahtar geçersiz')
+    refresh=0
+    while True:
+        try:
+            if time.monotonic() >= refresh:
+                refresh=time.monotonic()+120
+                current=prepare()
+        except Exception as e: print('Son yerel plan kullanılıyor',type(e).__name__)
+        playlist,logo=current
+        if not playlist.is_file():sys.exit('Yerel liste bulunamadı')
+        cmd=['ffmpeg','-nostdin','-loglevel','quiet','-stats','-re','-f','concat','-safe','0','-i',str(playlist)]
+        if logo:
+            cmd+=['-i',str(logo),'-filter_complex','[1:v]scale=170:-1[l];[0:v][l]overlay=main_w*0.04:main_h*0.05','-c:v','libx264','-preset','ultrafast','-crf','22']
+        else:cmd+=['-c:v','copy']
+        code=subprocess.call(cmd+['-c:a','aac','-f','flv','rtmp://127.0.0.1:1935/live/'+key])
+        if code:
+            print('FFmpeg durdu. 30 sn sonra yeniden denenecek.')
+            time.sleep(30)
+if __name__=='__main__':run()

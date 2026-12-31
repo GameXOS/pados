@@ -1,0 +1,29 @@
+name: NIGHTX TV
+on:
+  push:
+    branches: [main]
+    paths: ['nightxtv/**', '.github/workflows/nightxtv.yml']
+  workflow_dispatch:
+  schedule:
+    - cron: '17 * * * *'
+permissions:
+  contents: read
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 nightxtv/channel.py check
+      - name: Owncast public status
+        continue-on-error: true
+        env:
+          BASE: ${{ vars.NIGHTX_PUBLIC_URL }}
+        run: |
+          if [[ -z "$BASE" ]]; then
+            echo "NIGHTX_PUBLIC_URL tanımlı değil. Dış kontrol atlandı." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          curl --proto '=https' --max-time 12 -fsS "${BASE%/}/api/status" | jq -e '.online == true'
