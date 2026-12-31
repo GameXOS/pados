@@ -11,7 +11,7 @@ def read(url,limit=1000000):
         return data
 
 def validate(p):
-    if type(p['logo'])!=bool or not isinstance(p['daily'],dict): raise ValueError('plan')
+    if p['logo'] is not True or not isinstance(p['daily'],dict): raise ValueError('plan')
     for key in p['daily']:
         datetime.time.fromisoformat(key)
         if not re.fullmatch(r'\d\d:\d\d',key): raise ValueError(key)
@@ -62,11 +62,26 @@ def prepare():
         playlist=folder/'active.txt'
         playlist.write_text(''.join("file '"+str(f)+"'\n" for f in paths))
     if not playlist.is_file(): raise ValueError('playlist.txt eksik')
-    return playlist,fetch('logo.png') if p['logo'] else None
+    return playlist,fetch('logo.png')
+
+OVERLAY=(
+    '[1:v]format=rgba,split[ink][base];'
+    '[base]lutrgb=r=7:g=16:b=32:a=148,pad=iw+100:ih+80:50:40:color=0x071020@0.58[bg];'
+    '[bg][ink]overlay=50:40:format=auto[badge];'
+    '[0:v]split[video][ref];[badge][ref]scale=w=trunc(rw*0.19/2)*2:h=-2[mark];'
+    '[video][mark]overlay=x=W*0.025:y=H*0.04:repeatlast=1[tv]'
+)
 
 def run():
     cache.mkdir(exist_ok=True)
-    current=(root/'playlist.txt',None)
+    local=Path(__file__).resolve().with_name('logo.png')
+    if not local.exists():
+        local=cache/'fallback.png'
+        if not local.exists():
+            data=read('https://raw.githubusercontent.com/GameXOS/pados/main/nightxtv/logo.png')
+            if not data.startswith(b'\x89PNG'): sys.exit('Logo indirilemedi')
+            local.write_bytes(data)
+    current=(root/'playlist.txt',local)
     if json.loads(read('http://127.0.0.1:8080/api/status'))['online']:
         sys.exit('Yayın zaten açık. İkinci yayın başlatılmadı.')
     key=getpass.getpass('Yeni yayın anahtarı: ').strip()
@@ -81,9 +96,8 @@ def run():
         playlist,logo=current
         if not playlist.is_file():sys.exit('Yerel liste bulunamadı')
         cmd=['ffmpeg','-nostdin','-loglevel','quiet','-stats','-re','-stream_loop','-1','-f','concat','-safe','0','-i',str(playlist)]
-        if logo:
-            cmd+=['-i',str(logo),'-filter_complex','[1:v]scale=170:-1[l];[0:v][l]overlay=main_w*0.04:main_h*0.05','-c:v','libx264','-preset','ultrafast','-crf','22']
-        else:cmd+=['-c:v','copy']
+        cmd+=['-i',str(logo),'-filter_complex',OVERLAY,'-map','[tv]','-map','0:a:0?',
+              '-c:v','libx264','-preset','ultrafast','-pix_fmt','yuv420p','-crf','22']
         cmd+=['-c:a','aac','-f','flv','rtmp://127.0.0.1:1935/live/'+key]
         def signature(pair):
             return pair[0].read_bytes(),pair[1]
