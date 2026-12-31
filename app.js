@@ -18,7 +18,7 @@ const starterChannels = [
   { name: 'ATV', category: 'National', language: 'Turkish', source: '', note: 'Official stream URL required' },
   { name: 'Star TV', category: 'National', language: 'Turkish', source: '', note: 'Official stream URL required' },
   { name: 'NOW', category: 'National', language: 'Turkish', source: '', note: 'Official stream URL required' },
-  { name: 'TV8', category: 'National', language: 'Turkish', source: '', note: 'Official stream URL required' },
+  { name: 'TV8', category: 'National', language: 'Turkish', source: 'https://tv8.daioncdn.net/tv8/tv8.m3u8?app=7ddc255a-ef47-4e81-ab14-c0e5f2949788&ce=3', note: 'TV8 • HD' },
   { name: 'Kanal 7', category: 'National', language: 'Turkish', source: '', note: 'Official stream URL required' },
   { name: 'TRT Haber', category: 'News', language: 'Turkish', source: '', note: 'Official stream URL required' },
   { name: 'CNN Türk', category: 'News', language: 'Turkish', source: '', note: 'Official stream URL required' },
@@ -135,7 +135,7 @@ function getInitials(name) { return name.split(/\s+/).filter(Boolean).slice(0, 2
 function setSignal(message) { signalLabel.textContent = message; }
 function renderChannels() {
   const visibleChannels = getVisibleChannels();
-  channelList.replaceChildren();
+  const fragment = document.createDocumentFragment();
   channelCount.textContent = `${visibleChannels.length}/${state.channels.length}`;
   visibleChannels.forEach((channel) => {
     const item = channelTemplate.content.firstElementChild.cloneNode(true);
@@ -146,21 +146,44 @@ function renderChannels() {
     item.querySelector('small').textContent = `${channel.language} • ${channel.note || 'Ready to play'}`;
     item.querySelector('.channel-badge').textContent = channel.category;
     item.addEventListener('click', () => selectChannel(channel));
-    channelList.append(item);
+    fragment.append(item);
   });
+  channelList.replaceChildren(fragment);
 }
+let playId = 0;
 function playSource(source) {
-  if (hlsInstance) { hlsInstance.destroy(); hlsInstance = null; }
-  if (source.includes('.m3u8') && window.Hls?.isSupported()) {
-    hlsInstance = new window.Hls();
-    hlsInstance.loadSource(source);
-    hlsInstance.attachMedia(player);
-    return;
+  clearPlayer();
+  const id = playId;
+  const begin = () => {
+    if (id !== playId) return;
+    player.play().catch(() => { if (id === playId && !player.error) setSignal('Press play'); });
+  };
+  if (/\.m3u8/i.test(source) && !player.canPlayType('application/vnd.apple.mpegurl')) {
+    if (!window.Hls) {
+      const script = document.querySelector('script[src="assets/hls.min.js"]');
+      const retry = () => { if (id === playId) playSource(source); };
+      script.addEventListener('load', retry, {once:true});
+      setTimeout(() => { if (id === playId && !window.Hls) setSignal('Reload player'); }, 5000);
+      return;
+    }
+    if (!Hls.isSupported()) { setSignal('HLS unavailable'); return; }
+    const hls = hlsInstance = new Hls({startLevel:0,capLevelToPlayerSize:true,backBufferLength:15});
+    hls.on(Hls.Events.MANIFEST_PARSED,begin);
+    hls.on(Hls.Events.ERROR,(_,data)=>{
+      if (id !== playId || !data.fatal) return;
+      setSignal('Stream unavailable');
+      channelMeta.textContent = 'Stream blocked or offline. Try the broadcaster’s website.';
+      clearPlayer();
+    });
+    hls.loadSource(source);
+    hls.attachMedia(player);
+  } else {
+    player.src = source;
+    begin();
   }
-  player.src = source;
-  player.load();
 }
 function clearPlayer() {
+  playId++;
   if (hlsInstance) { hlsInstance.destroy(); hlsInstance = null; }
   player.removeAttribute('src');
   player.load();
@@ -174,6 +197,7 @@ function toggleYoutubePanel(channel) {
   const isYoutube = channel?.type === 'youtube';
   youtubePanel.classList.toggle('is-hidden', !isYoutube);
   player.classList.toggle('is-hidden', isYoutube);
+  if (!isYoutube && youtubeFrame.src !== 'about:blank') youtubeFrame.src='about:blank';
   if (isYoutube) {
     youtubeOpenButton.href = channel.source;
     youtubeFrame.src = channel.embed || channel.source;
@@ -187,7 +211,8 @@ function selectAdjacentChannel(direction) {
     return;
   }
 
-  const currentIndex = Math.max(0, playableChannels.findIndex((channel) => channel.name === state.selectedChannel?.name));
+  let currentIndex = playableChannels.findIndex((channel) => channel.name === state.selectedChannel?.name);
+  if(currentIndex<0 && direction<0) currentIndex=0;
   const nextIndex = (currentIndex + direction + playableChannels.length) % playableChannels.length;
   selectChannel(playableChannels[nextIndex]);
 }
@@ -220,18 +245,21 @@ async function togglePlayerFullscreen() {
   }
 }
 function selectChannel(channel) {
+  if (matchMedia('(max-width:980px)').matches) playerCard.scrollIntoView({block:'center'});
   state.selectedChannel = channel;
   playerTitle.textContent = channel.name;
+  document.querySelector('#official-tv8').hidden = station(channel.name) !== 'tv8';
   toggleYoutubePanel(channel);
-  const streamStatus = channel.type === 'youtube' ? 'Interact with the GameX T U R K YouTube channel site in the TV player.' : channel.source ? `Live stream loaded${channel.sourceLabel ? ` from ${channel.sourceLabel}` : ''}` : 'Paste, import, or fetch an official/public stream URL to watch.';
+  const streamStatus = channel.type === 'youtube' ? 'Interact with the GameX T U R K YouTube channel site in the TV player.' : channel.source ? `Stream source${channel.sourceLabel ? ` from ${channel.sourceLabel}` : ''}` : 'Paste, import, or fetch an official/public stream URL to watch.';
   channelMeta.textContent = `${channel.category} • ${channel.language} • ${streamStatus}`;
   favoriteButton.disabled = false;
   favoriteButton.setAttribute('aria-pressed', String(state.favorites.has(channel.name)));
   favoriteButton.textContent = state.favorites.has(channel.name) ? '★ Favorite' : '☆ Favorite';
   if (channel.type === 'youtube') { clearPlayer(); playerEmpty.classList.add('is-hidden'); setSignal(navigator.onLine ? 'YouTube ready' : 'Offline'); }
-  else if (channel.source) { playSource(channel.source); playerEmpty.classList.add('is-hidden'); setSignal('Streaming'); }
+  else if (channel.source) { setSignal('Connecting'); playSource(channel.source); playerEmpty.classList.add('is-hidden'); }
   else { clearPlayer(); playerEmpty.classList.remove('is-hidden'); setSignal('Needs URL'); }
-  renderChannels();
+  channelList.querySelector('.is-selected')?.classList.remove('is-selected');
+  channelList.querySelector('[data-name="'+CSS.escape(channel.name)+'"]')?.classList.add('is-selected');
 }
 function upsertChannel(channel) {
   const existingIndex = state.channels.findIndex((item) => item.name === channel.name);
@@ -268,27 +296,62 @@ function parseM3U(text, defaults = {}) {
 searchInput.addEventListener('input', (event) => { state.query = event.target.value; renderChannels(); });
 chips.forEach((chip) => chip.addEventListener('click', () => { chips.forEach((item) => item.classList.remove('is-active')); chip.classList.add('is-active'); state.filter = chip.dataset.filter; renderChannels(); }));
 streamForm.addEventListener('submit', (event) => { event.preventDefault(); const channel = upsertChannel({ name: streamName.value.trim() || 'Custom live stream', category: 'Imported', language: 'Custom', source: streamUrl.value.trim(), note: 'Manual stream URL' }); renderChannels(); selectChannel(channel); streamForm.reset(); });
-async function loadRemotePlaylists() {
-  remotePlaylistButton.disabled = true;
-  remotePlaylistStatus.textContent = 'Loading public internet streams…';
-  setSignal('Loading web');
-  try {
-    const importedGroups = await Promise.all(remotePlaylists.map(async (playlist) => {
-      const response = await fetch(playlist.url, { cache: 'no-store' });
-      if (!response.ok) throw new Error(`${playlist.label} returned ${response.status}`);
-      return parseM3U(await response.text(), { category: 'Internet TV', language: 'Turkish', note: `Public internet stream from ${playlist.label}`, sourceLabel: playlist.label });
-    }));
-    const imported = importedGroups.flat();
-    imported.forEach(upsertChannel);
-    renderChannels();
-    remotePlaylistStatus.textContent = imported.length ? `Added/updated ${imported.length} public internet streams.` : 'No playable streams were found in the public playlist.';
-    setSignal(imported.length ? `${imported.length} web` : 'No streams');
-    if (imported[0]) selectChannel(imported[0]);
-  } catch (error) {
-    remotePlaylistStatus.textContent = `Could not load streams: ${error.message}. Try again later or paste an M3U URL manually.`;
-    setSignal('Web load error');
-  } finally { remotePlaylistButton.disabled = false; }
+const catalogKey = 'tr-catalog-v1';
+let lastCatalog = '';
+function station(name) {
+  const key = normalize(name.split(' (')[0]).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i').replace(/[^a-z0-9]/g,'').replace(/sd$/,'');
+  return ({haberturktv:'haberturk',flashhabertv:'flashhaber',kanal24:'24tv'})[key] || key;
 }
+function mergePublic(rows) {
+  if (!Array.isArray(rows) || !rows.length || !rows.every(r=>Array.isArray(r)&&r.length===3&&r.every(v=>typeof v==='string')&&/^https?:\/\//.test(r[1]))) return false;
+  const serialized = JSON.stringify(rows);
+  if (serialized === lastCatalog) return true;
+  const channels = state.channels.filter(c=>!c.publicRow);
+  const originals = new Map(channels.slice().reverse().map(c=>[station(c.name),c]));
+  const names = new Map(channels.map(c=>[c.name,c]));
+  for (const [name,source,category] of rows) {
+    const original = originals.get(station(name));
+    if (original && (!original.source || original.fromDirectory) && source.startsWith('https:')) {
+      Object.assign(original,{source,fromDirectory:true,note:'Public stream'});
+    }
+    if(station(name)==='24tv' && source.startsWith('https:')){
+      const alias=names.get('Kanal 24');
+      if(alias && !alias.source) Object.assign(alias,{source,note:'24 TV'});
+    }
+    if (!names.has(name)) {
+      const channel={name,source,category,language:'Turkish',publicRow:true,note:source.startsWith('https:')?'IPTV-Org':'HTTP • browser may block'};
+      channels.push(channel);
+      names.set(name,channel);
+    }
+  }
+  state.channels=channels;
+  if(state.selectedChannel?.publicRow) state.selectedChannel=names.get(state.selectedChannel.name)||state.selectedChannel;
+  lastCatalog=serialized;
+  renderChannels();
+  return true;
+}
+async function loadRemotePlaylists() {
+  if (remotePlaylistButton.disabled) return;
+  remotePlaylistButton.disabled=true;
+  remotePlaylistStatus.textContent='Channels ready • checking for updates…';
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),6500);
+  try {
+    const response=await fetch(remotePlaylists[0].url,{signal:controller.signal,cache:'no-cache'});
+    if(!response.ok) throw new Error();
+    const rows=parseM3U(await response.text(),{category:'Internet TV'}).map(c=>[c.name,c.source,c.category]);
+    if(!mergePublic(rows)) throw new Error();
+    try{localStorage.setItem(catalogKey,lastCatalog);}catch{}
+    remotePlaylistStatus.textContent=rows.length+' public entries • updated';
+  } catch {
+    remotePlaylistStatus.textContent='Refresh unavailable • existing list retained';
+  } finally { clearTimeout(timer); remotePlaylistButton.disabled=false; }
+}
+document.querySelector('#tv8').onclick=()=>{
+  selectChannel(state.channels.find(c=>c.name==='TV8'));
+  playerCard.scrollIntoView({block:'center'});
+};
+player.addEventListener('playing',()=>setSignal('Live'));
 playlistForm.addEventListener('submit', async (event) => {
   event.preventDefault();
   const file = playlistFile.files?.[0];
@@ -318,11 +381,16 @@ favoriteButton.addEventListener('click', () => {
   if (!state.selectedChannel) return;
   if (state.favorites.has(state.selectedChannel.name)) state.favorites.delete(state.selectedChannel.name); else state.favorites.add(state.selectedChannel.name);
   localStorage.setItem('turksatFavorites', JSON.stringify([...state.favorites]));
-  selectChannel(state.selectedChannel);
+  const active=state.favorites.has(state.selectedChannel.name);
+  favoriteButton.setAttribute('aria-pressed',String(active));
+  favoriteButton.textContent=active?'★ Favorite':'☆ Favorite';
 });
 player.addEventListener('error', () => { setSignal('Stream error'); channelMeta.textContent = 'The stream could not be played by this browser. Check that the URL is legal, online, and CORS-enabled.'; });
 favoriteButton.disabled = true;
-renderChannels();
+let saved;
+try{saved=JSON.parse(localStorage.getItem(catalogKey));}catch{}
+if(!mergePublic(saved)&&!mergePublic(window.trSnapshot))renderChannels();
+loadRemotePlaylists();
 
 function armBootGlitchAudio() {
   const bootScreen = document.querySelector('.boot-screen');
@@ -392,4 +460,7 @@ function armBootGlitchAudio() {
   window.addEventListener('load', tryAutoplay, { once: true });
 }
 
-armBootGlitchAudio();
+if(location.search.includes('intro=1')){
+  document.querySelector('.boot-screen').hidden=false;
+  armBootGlitchAudio();
+}

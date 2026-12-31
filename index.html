@@ -7,11 +7,12 @@
     <meta name="description" content="A GitHub Pages web TV interface for organizing channels, opening the GameX T U R K YouTube channel, importing legal IPTV playlists, and playing live HLS streams." />
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <link rel="icon" href="assets/logo.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="styles.css?v=fast1" />
+  <link rel="preconnect" href="https://tv8.daioncdn.net" crossorigin />
   </head>
   <body>
 
-    <div class="boot-screen" aria-label="Fatal startup boot animation" role="status">
+    <div class="boot-screen" hidden aria-label="Fatal startup boot animation" role="status">
       <div class="boot-static" aria-hidden="true"></div>
       <div class="boot-scanlines" aria-hidden="true"></div>
       <button class="boot-audio-button" type="button">START BOOT WITH AUDIO</button>
@@ -54,6 +55,7 @@
           <div><p class="eyebrow">GitHub Pages IPTV Player</p><h1>YouTube TV Hub</h1></div>
         </header>
         <section class="search-panel" aria-labelledby="search-title">
+          <div class="quick-tv"><button type="button" id="tv8">▶ TV8</button><a href="https://www.tv8.com.tr/canli-yayin" target="_blank" rel="noopener">TV8 • Resmî yayın ↗</a></div>
           <h2 id="search-title">Find channels</h2>
           <label class="sr-only" for="channel-search">Search by channel name, genre, or language</label>
           <input id="channel-search" type="search" placeholder="Search TRT, ATV, Haber…" autocomplete="off" />
@@ -87,7 +89,7 @@
             <div id="youtube-panel" class="youtube-panel is-hidden" aria-label="Interactive YouTube channel site">
               <div class="youtube-browser" role="group" aria-label="YouTube-style browser for GameX T U R K">
                 <div class="youtube-topbar"><span class="youtube-mark">▶</span><strong>YouTube</strong><span class="youtube-search">Search</span><a id="youtube-open-button" class="youtube-button" href="https://www.youtube.com/@GameX_T_U_R_K" target="_blank" rel="noopener noreferrer">Open channel</a></div>
-                <iframe id="youtube-frame" title="GameX T U R K YouTube channel" src="https://www.youtube.com/@GameX_T_U_R_K" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
+                <iframe id="youtube-frame" title="GameX T U R K YouTube channel" src="about:blank" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
                 <div class="youtube-fallback"><img src="assets/logo.svg" alt="" /><h3>YouTube channel</h3><p>Browse the GameX T U R K channel inside this TV slot. If YouTube blocks embedded channel pages on your browser, use the Open channel button.</p></div>
               </div>
             </div>
@@ -102,18 +104,19 @@
             </div>
             <button id="fullscreen-button" class="liquid-button fullscreen-button" type="button" aria-label="Toggle full screen">⛶ Full screen</button>
           </div>
-          <div class="now-playing"><div><p class="eyebrow">Now playing</p><h3 id="player-title">No channel selected</h3><p id="channel-meta">Choose a channel from the list to start.</p></div><button id="favorite-button" type="button" class="ghost-button" aria-pressed="false">☆ Favorite</button></div>
+          <div class="now-playing"><div><p class="eyebrow">Now playing</p><h3 id="player-title">No channel selected</h3><a hidden id="official-tv8" style="color:#77dfff" href="https://www.tv8.com.tr/canli-yayin" target="_blank" rel="noopener">TV8 resmî canlı yayını aç ↗</a><p id="channel-meta">Choose a channel from the list to start.</p></div><button id="favorite-button" type="button" class="ghost-button" aria-pressed="false">☆ Favorite</button></div>
         </section>
         <section class="tools-grid" aria-label="Stream tools">
           <form id="stream-form" class="tool-card"><h3>Play a live stream URL</h3><p>Paste an official HLS (.m3u8), MP4, or browser-supported stream URL.</p><label for="stream-name">Channel name</label><input id="stream-name" type="text" placeholder="My Türksat Stream" /><label for="stream-url">Stream URL</label><input id="stream-url" type="url" placeholder="https://example.com/live/channel.m3u8" required /><button type="submit">Play stream</button></form>
           <form id="playlist-form" class="tool-card"><h3>Import M3U playlist</h3><p>Add legal IPTV channels from a local M3U file exported by your provider or tuner.</p><label for="playlist-file">M3U playlist</label><input id="playlist-file" type="file" accept=".m3u,.m3u8,audio/x-mpegurl,application/vnd.apple.mpegurl" /><button type="submit">Import playlist</button></form>
-          <div class="tool-card internet-card"><h3>Add Turkish internet TV</h3><p>Fetches public Turkey IPTV streams from IPTV-Org and merges them into the channel list.</p><button id="remote-playlist-button" type="button">Load public streams</button><small id="remote-playlist-status">Source: iptv-org Turkey public playlist</small></div>
+          <div class="tool-card internet-card"><h3>Add Turkish internet TV</h3><p>Public channels are ready on startup. Refresh without stopping playback.</p><button id="remote-playlist-button" type="button">Load public streams</button><small id="remote-playlist-status">Source: iptv-org Turkey public playlist</small></div>
           <div class="tool-card connection-card"><h3>Wi‑Fi / Bluetooth notes</h3><ul><li>Wi‑Fi can carry IPTV streams from official broadcasters, apps, or LAN tuners.</li><li>Bluetooth is for nearby device pairing and cannot carry Türksat satellite broadcast signals.</li><li>To receive every satellite channel, connect a DVB‑S2 dish/tuner and expose legal streams over LAN.</li></ul></div>
         </section>
       </main>
     </div>
     <template id="channel-template"><button class="channel-item" type="button" role="option"><span class="channel-logo" aria-hidden="true"></span><span class="channel-copy"><strong></strong><small></small></span><span class="channel-badge"></span></button></template>
-    <script src="https://cdn.jsdelivr.net/npm/hls.js@1" defer></script>
-    <script src="app.js" defer></script>
+    <script src="assets/hls.min.js" async></script>
+    <script src="assets/tr.js" defer></script>
+    <script src="app.js?v=fast1" defer></script>
   </body>
 </html>
