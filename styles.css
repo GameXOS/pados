@@ -448,3 +448,12 @@ body:has(.boot-screen[hidden]) .app-shell{animation:none!important}
 .countries button[aria-pressed=true]{background:#255cc5;color:white}
 .countries button:hover{box-shadow:inset 0 0 0 1px #8ce5ff}
 .chip[hidden]{display:none}.channel-list{min-height:8rem}
+
+#yt-tools,#yt-tools nav{display:flex;align-items:center;flex-wrap:wrap;gap:.75rem}
+#yt-tools{padding:.85rem 1rem;background:#081733}
+#yt-tools a{color:#c6deff;font-weight:750;text-decoration:none}
+#yt-tools a:first-child{color:#ff7284}
+#yt-tools input{flex:1 1 11rem;min-width:0;width:auto}
+#yt-tools button{border:none;border-radius:12px;background:#204fa7;padding:.8rem;color:white;cursor:pointer}
+#youtube-panel{padding:0;z-index:8;background:#020817}
+#youtube-frame:not([hidden]){position:absolute;inset:0;width:100%;height:100%;border:0}

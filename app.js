@@ -2,11 +2,10 @@ const youtubeChannel = {
   name: 'YouTube',
   category: 'YouTube',
   language: 'Turkish',
-  source: 'https://www.youtube.com/@GameX_T_U_R_K',
-  note: 'Interactive GameX T U R K channel site (internet required)',
+  source: 'https://www.youtube.com/@GameXOS',
+  note: '@GameXOS ↗',
   sourceLabel: 'YouTube channel',
-  type: 'youtube',
-  embed: 'https://www.youtube.com/@GameX_T_U_R_K'
+  type: 'youtube'
 };
 
 const starterChannels = [
@@ -152,7 +151,10 @@ function renderChannels() {
     item.querySelector('strong').textContent = channel.name;
     item.querySelector('small').textContent = `${channel.language} • ${channel.note || 'Ready to play'}`;
     item.querySelector('.channel-badge').textContent = channel.category;
-    item.addEventListener('click', () => selectChannel(channel));
+    item.addEventListener('click', () => {
+      selectChannel(channel);
+      if(channel.type==='youtube') youtubeOpenButton.click();
+    });
     fragment.append(item);
   });
   cursor+=80;
@@ -175,15 +177,19 @@ function failedPlayback(reason) {
   fallback.hidden = !tv8;
   channelMeta.textContent = tv8 ? (reason || 'TV8 yayınına bağlantı kurulamadı. Yayıncı bu siteye erişim izni vermiyor olabilir.') : 'Stream blocked or offline. Try the broadcaster’s website.';
 }
-function playSource(source, nativeOnly = false) {
+let nativeFailure;
+function playSource(source, attempt = 0) {
   clearPlayer();
   const id = playId;
   const nativeHls = player.canPlayType('application/vnd.apple.mpegurl');
+  const tv8=station(state.selectedChannel?.name || '')==='tv8';
+  const nativeFirst=tv8 && nativeHls && location.hostname==='gamexos.github.io';
+  const nativeOnly=attempt===0 ? nativeFirst : !nativeFirst;
   const retryNative = () => {
     if (id !== playId) return;
-    if (nativeHls && !nativeOnly) {
-      setSignal('Native HLS');
-      playSource(source, true);
+    if (nativeHls && attempt===0) {
+      setSignal(nativeOnly?'HLS.js':'Native HLS');
+      playSource(source, 1);
     } else {
       clearPlayer();
       failedPlayback();
@@ -199,7 +205,7 @@ function playSource(source, nativeOnly = false) {
   if (!nativeOnly && /\.m3u8/i.test(source)) {
     if (!window.Hls) {
       const script = document.querySelector('script[src="assets/hls.min.js"]');
-      const retry = () => { if (id === playId) playSource(source); };
+      const retry = () => { if (id === playId) playSource(source,attempt); };
       script.addEventListener('load', retry, {once:true});
       setTimeout(() => { if (id === playId && !window.Hls) retryNative(); }, 5000);
       return;
@@ -214,12 +220,14 @@ function playSource(source, nativeOnly = false) {
     hls.loadSource(source);
     hls.attachMedia(player);
   } else {
+    if(tv8 && nativeOnly) nativeFailure=retryNative;
     player.src = source;
     begin();
   }
 }
 function clearPlayer() {
   playId++;
+  nativeFailure=null;
   clearTimeout(startupTimer);
   fallback.hidden = true;
   if (hlsInstance) { hlsInstance.destroy(); hlsInstance = null; }
@@ -235,12 +243,29 @@ function toggleYoutubePanel(channel) {
   const isYoutube = channel?.type === 'youtube';
   youtubePanel.classList.toggle('is-hidden', !isYoutube);
   player.classList.toggle('is-hidden', isYoutube);
-  if (!isYoutube && youtubeFrame.src !== 'about:blank') youtubeFrame.src='about:blank';
-  if (isYoutube) {
-    youtubeOpenButton.href = channel.source;
-    youtubeFrame.src = channel.embed || channel.source;
-  }
+  youtubeFrame.hidden=true;
+  if(youtubeFrame.src!=='about:blank') youtubeFrame.src='about:blank';
 }
+const ytInput=document.querySelector('#yt-url');
+ytInput.addEventListener('input',()=>ytInput.setCustomValidity(''));
+document.querySelector('#yt-tools').addEventListener('submit',event=>{
+  event.preventDefault();
+  const url=new URL(ytInput.value);
+  const parts=url.pathname.split('/');
+  const host=url.hostname.replace(/^(www|m|music)\./,'');
+  const id=host==='youtu.be'?parts[1]:host==='youtube.com'?
+    (parts[1]==='watch'?url.searchParams.get('v'):['shorts','live','embed'].includes(parts[1])?parts[2]:''):'';
+  if(!/^[A-Za-z0-9_-]{11}$/.test(id||'')){
+    ytInput.setCustomValidity('Geçerli bir YouTube video bağlantısı gir.');
+    ytInput.reportValidity();
+    return;
+  }
+  selectChannel(youtubeChannel);
+  youtubeFrame.hidden=false;
+  youtubeFrame.src='https://www.youtube.com/embed/'+id+'?playsinline=1&autoplay=1';
+  channelMeta.textContent='YouTube • '+id;
+  playerCard.scrollIntoView({block:'center'});
+});
 
 function selectAdjacentChannel(direction) {
   const playableChannels = getPlayableChannels();
@@ -288,7 +313,7 @@ function selectChannel(channel) {
   playerTitle.textContent = channel.name;
   document.querySelector('#official-tv8').hidden = station(channel.name) !== 'tv8';
   toggleYoutubePanel(channel);
-  const streamStatus = channel.type === 'youtube' ? 'Interact with the GameX T U R K YouTube channel site in the TV player.' : channel.source ? `Stream source${channel.sourceLabel ? ` from ${channel.sourceLabel}` : ''}` : 'Paste, import, or fetch an official/public stream URL to watch.';
+  const streamStatus = channel.type === 'youtube' ? '@GameXOS • YouTube' : channel.source ? `Stream source${channel.sourceLabel ? ` from ${channel.sourceLabel}` : ''}` : 'Paste, import, or fetch an official/public stream URL to watch.';
   channelMeta.textContent = `${channel.category} • ${channel.language} • ${streamStatus}`;
   favoriteButton.disabled = false;
   favoriteButton.setAttribute('aria-pressed', String(state.favorites.has(channel.name)));
@@ -478,6 +503,7 @@ favoriteButton.addEventListener('click', () => {
 });
 player.addEventListener('error', () => {
   if (player.error && !hlsInstance && player.hasAttribute('src')) {
+    if(nativeFailure) return nativeFailure();
     failedPlayback(player.error.code === 4 ? 'Tarayıcı TV8 canlı yayın kaynağını açamadı. Resmî yayın bağlantısını kullanabilirsin.' : undefined);
   }
 });

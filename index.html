@@ -4,10 +4,10 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>QuantumXOS • YouTube Live TV Hub</title>
-    <meta name="description" content="A GitHub Pages web TV interface for organizing channels, opening the GameX T U R K YouTube channel, importing legal IPTV playlists, and playing live HLS streams." />
+    <meta name="description" content="A GitHub Pages web TV interface for organizing channels, opening the GameXOS YouTube channel, importing legal IPTV playlists, and playing live HLS streams." />
     <link rel="icon" href="assets/logo.svg" type="image/svg+xml" />
     <link rel="preload" as="image" href="assets/quantum.webp" />
-    <link rel="stylesheet" href="styles.css?v=world7" />
+    <link rel="stylesheet" href="styles.css?v=games8" />
   <link rel="preconnect" href="https://tv8.daioncdn.net" crossorigin />
   </head>
   <body>
@@ -94,11 +94,8 @@
 
             <video id="tv-player" controls playsinline poster="assets/quantum.webp"></video>
             <div id="youtube-panel" class="youtube-panel is-hidden" aria-label="Interactive YouTube channel site">
-              <div class="youtube-browser" role="group" aria-label="YouTube-style browser for GameX T U R K">
-                <div class="youtube-topbar"><span class="youtube-mark">▶</span><strong>YouTube</strong><span class="youtube-search">Search</span><a id="youtube-open-button" class="youtube-button" href="https://www.youtube.com/@GameX_T_U_R_K" target="_blank" rel="noopener noreferrer">Open channel</a></div>
-                <iframe id="youtube-frame" title="GameX T U R K YouTube channel" src="about:blank" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
-                <div class="youtube-fallback"><img src="assets/quantum.webp" alt="" /><h3>YouTube channel</h3><p>Browse the GameX T U R K channel inside this TV slot. If YouTube blocks embedded channel pages on your browser, use the Open channel button.</p></div>
-              </div>
+              <a class="youtube-button" href="https://www.youtube.com/@GameXOS" target="_blank" rel="noopener">▶ @GameXOS</a>
+              <iframe id="youtube-frame" title="YouTube video" hidden src="about:blank" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>
             </div>
             <div id="player-empty" class="player-empty"><img src="assets/quantum.webp" alt="" /><p>Select the YouTube channel, paste an HLS/M3U8 URL, or import a legal playlist.</p></div>
             <div class="liquid-controls liquid-channel-controls" aria-label="Channel controls">
@@ -111,6 +108,12 @@
             </div>
             <button id="fullscreen-button" class="liquid-button fullscreen-button" type="button" aria-label="Toggle full screen">⛶ Full screen</button>
           </div>
+          <form id="yt-tools">
+            <nav><a href="https://www.youtube.com/" target="_blank" rel="noopener">▶ YouTube</a>
+            <a id="youtube-open-button" href="https://www.youtube.com/@GameXOS" target="_blank" rel="noopener">@GameXOS ↗</a></nav>
+            <input aria-label="YouTube video bağlantısı" type="url" id="yt-url" placeholder="YouTube video bağlantısı" required />
+            <button type="submit">Hub’da izle</button>
+          </form>
           <div class="now-playing"><div><p class="eyebrow">Now playing</p><h3 id="player-title">No channel selected</h3><a hidden id="official-tv8" style="color:#77dfff" href="https://www.tv8.com.tr/canli-yayin" target="_blank" rel="noopener">TV8 resmî canlı yayını aç ↗</a><button id="tv8-fallback" type="button" hidden>Tekrar dene</button><p id="channel-meta">Choose a channel from the list to start.</p></div><button id="favorite-button" type="button" class="ghost-button" aria-pressed="false">☆ Favorite</button></div>
         </section>
         <section class="tools-grid" aria-label="Stream tools">
@@ -124,6 +127,6 @@
     <template id="channel-template"><button class="channel-item" type="button" role="option"><span class="channel-logo" aria-hidden="true"></span><span class="channel-copy"><strong></strong><small></small></span><span class="channel-badge"></span></button></template>
     <script src="assets/hls.min.js" async></script>
     <script src="assets/tr.js" defer></script>
-    <script src="app.js?v=world7" defer></script>
+    <script src="app.js?v=games8" defer></script>
   </body>
 </html>
