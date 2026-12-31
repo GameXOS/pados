@@ -1,0 +1,11 @@
+<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NIGHTX TV — Tanıtım yayını</title>
+<meta name="description" content="NIGHTX TV’nin ilk kanal açılışını izle.">
+<meta property="og:image" content="https://gamexos.github.io/pados/assets/nightxtv/cover.jpg">
+<style>
+body{background:radial-gradient(ellipse at top,#173746,transparent 65%),#060d1a;color:#f3f9ff;font:16px system-ui;margin:0;min-height:100vh}main{width:min(94%,1000px);margin:auto;padding:4vh 0}header,footer{display:flex;align-items:center;justify-content:space-between;gap:10px}img{width:135px}span{font-size:13px;color:#87efe6}video{width:100%;aspect-ratio:16/9;border-radius:18px;background:black;box-shadow:0 20px 60px #0005;margin:28px 0}button{font:inherit;font-weight:600;border:none;background:#82efe7;color:#071824;border-radius:40px;padding:12px 22px;cursor:pointer}h1{font-size:clamp(19px,4vw,32px);margin:0}p{color:#afc2d4;font-size:14px;margin:6px 0;overflow-wrap:anywhere}
+</style>
+<main><header><img src="NightX-Logo.png" alt="NIGHTX TV"><span>● Tanıtım yayını</span></header>
+<video controls muted autoplay loop playsinline poster="cover.jpg" src="NightX-Acilis.mp4" aria-label="NIGHTX TV kanal açılışı"></video>
+<footer><div><h1>Kanal açılışı</h1><p>8 saniye · Sessiz · Döngüde</p></div><button id="share">Paylaş</button></footer><p id="msg" role="status"></p></main>
+<script>document.querySelector('#share').onclick=async()=>{const url=location.href;try{if(navigator.share)return await navigator.share({title:'NIGHTX TV',text:'NIGHTX TV’nin açılışını izle',url});await navigator.clipboard.writeText(url);msg.textContent='Bağlantı kopyalandı.'}catch(e){if(e.name!=='AbortError')msg.textContent=url}}</script></html>
