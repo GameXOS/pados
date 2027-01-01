@@ -80,6 +80,8 @@
   aspect-ratio: auto;
 }
 
+.player-card:fullscreen .liquid-controls,
+.player-card.is-fullscreen .liquid-controls,
 .player-card:fullscreen .now-playing,
 .player-card.is-fullscreen .now-playing {
   display: none;
