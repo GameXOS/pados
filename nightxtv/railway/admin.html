@@ -1,0 +1,88 @@
+<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NIGHTX TV • Yayın yönetimi</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#090e19;color:#f3f6ff;font:16px/1.5 system-ui}main{max-width:980px;margin:auto;padding:20px}header,.row,.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}header{padding:12px 0 26px;letter-spacing:1px}b{font-size:23px;letter-spacing:-1px}em,small,a{color:#68e7d4}a{margin-left:auto}section{background:#111b2c;border:1px solid #26354b;padding:20px;border-radius:18px;margin-bottom:16px}#login{max-width:440px;margin:10vh auto}h1,h2{margin:5px 0 15px;overflow-wrap:anywhere}h2{font-size:18px}p{color:#b5c4da;margin:9px 0}button,input,select{font:inherit;color:inherit;border:1px solid #36455d;background:#202d43;border-radius:10px;padding:10px;max-width:100%;min-height:44px}button{cursor:pointer}button:disabled{opacity:.4}button:hover{border-color:#68e7d4}.primary{background:#68e7d4;color:#062622;font-weight:700}.danger,#error{color:#ff999f}#storage{color:#ffd493}.name{flex:1 1 190px;overflow-wrap:anywhere}.row{border-top:1px solid #29374e;padding:14px 0}.active{color:#68e7d4}#password{width:100%;margin-bottom:14px}small{letter-spacing:2px;font-weight:bold}#live{background:linear-gradient(115deg,#113940,#121d32)}progress{width:100%;accent-color:#68e7d4}#error{position:sticky;top:4px;background:#090e19}
+</style>
+<main><header><b>NIGHT<em>X</em> TV</b> STUDIO <a href="/" target="_blank" rel="noopener">Yayını izle ↗</a></header>
+<div id="error" role="alert"></div>
+<section id="login"><small>YÖNETİCİ</small><h1>Yayın yönetimi</h1><form id="auth"><label for="password">Yönetici şifresi</label><input type="password" autocomplete="current-password" id="password" required><button class="primary">Giriş yap</button></form></section>
+<div id="panel" hidden>
+<section id="live"><small>● YAYINDA</small><h1 id="current"></h1><div class="bar"><button id="next">Sıradaki program →</button><button id="stop">Reklamı bitir</button><button onclick="location.reload()">Çıkış</button></div><p>İzleyiciler değişikliği birkaç saniye gecikmeyle görebilir.</p></section>
+<section><h2>Video ekle</h2><form class="bar" id="upload"><input id="file" type="file" accept="video/mp4,.mp4" required><select id="type" aria-label="Video türü"><option value="0">Program</option><option value="1">Reklam</option></select><button class="primary" id="send">Yükle</button></form>
+<p>MP4 · En fazla 256 MB ve 60 dakika. Kanal logosu eklenir.</p><progress hidden id="progress" max="100"></progress><p id="status"></p><p id="storage"></p></section>
+<section><h2>Program sırası</h2><div id="programs"></div></section><section><h2>Reklamlar</h2><p>Reklam bitince program kaldığı yerden sürer.</p><div id="ads"></div></section>
+</div></main>
+<script>
+const $=id=>document.getElementById(id)
+let token='',timer,last='',sending=false
+function request(path,body=null){
+ return new Promise((resolve,reject)=>{
+ const x=new XMLHttpRequest()
+ x.open('POST','/studio/'+path)
+ x.setRequestHeader('Authorization','Bearer '+token)
+ if(body)x.upload.onprogress=e=>{if(e.lengthComputable)$('progress').value=100*e.loaded/e.total}
+ x.onload=()=>{
+ let obj
+ try{obj=JSON.parse(x.responseText)}catch(e){reject(Error('Sunucu yanıt vermedi. Yükleme durumunu kontrol et.'));return}
+ if(x.status===200)resolve(obj);else reject(Error(obj.error||'İşlem başarısız'))
+ }
+ x.onerror=()=>reject(Error('Bağlantı kesildi.'))
+ x.send(body)
+ })
+}
+function fail(e){$('error').textContent=e.message}
+async function act(op,id=''){
+ if(op==='delete'&&!confirm('Bu videoyu kalıcı olarak silmek istiyor musun?'))return
+ try{await request(op+'?id='+id);$('error').textContent='';setTimeout(refresh,350)}catch(e){fail(e)}
+}
+function draw(data){
+ const current=data.items.find(x=>x.id===data.now)
+ $('current').textContent=current.name
+ $('stop').hidden=!current.ad
+ $('send').disabled=!!data.busy||sending
+ $('status').textContent=data.busy||data.notice
+ $('storage').textContent=(data.volume?'Kalıcı disk':'Geçici disk • Yeniden dağıtımda yüklemeler silinebilir')+' · '+data.free+' MB boş'
+ let hash=JSON.stringify([data.items,data.now])
+ if(last===hash)return
+ last=hash
+ for(let ad of [false,true]){
+ const list=$(ad?'ads':'programs'),items=data.items.filter(x=>x.ad===ad)
+ list.textContent=items.length?'':'Henüz video yok.'
+ items.forEach((x,i)=>{
+ const row=document.createElement('div'),label=document.createElement('div')
+ row.className='row'
+ label.className='name'+(x===current?' active':'')
+ label.textContent=(x===current?'● ':'')+x.name
+ row.append(label)
+ function btn(text,op,css=''){const b=document.createElement('button');b.textContent=text;b.className=css;b.onclick=()=>act(op,x.id);row.append(b)}
+ if(x!==current)btn(ad?'Reklamı başlat':'Şimdi oynat','play')
+ if(x.id!=='base'){
+ if(i>(ad?0:1))btn('↑','up')
+ if(i<items.length-1)btn('↓','down')
+ if(x!==current)btn('Sil','delete','danger')
+ }
+ list.append(row)
+ })
+ }
+}
+async function refresh(){
+ try{draw(await request('state'));$('login').hidden=true;$('panel').hidden=false;if(!timer)timer=setInterval(refresh,4000)}
+ catch(e){clearInterval(timer);timer=null;fail(e)}
+}
+$('auth').onsubmit=e=>{
+ e.preventDefault()
+ token=Array.from(new TextEncoder().encode($('password').value),n=>n.toString(16).padStart(2,'0')).join('')
+ $('password').value='';$('error').textContent='';refresh()
+}
+$('upload').onsubmit=async e=>{
+ e.preventDefault()
+ const f=$('file').files[0]
+ if(f.size>268435456||!f.name.toLowerCase().endsWith('.mp4'))return fail(Error('En fazla 256 MB MP4 seç.'))
+ sending=true;$('send').disabled=true;$('progress').hidden=false;$('progress').value=0;$('error').textContent=''
+ try{await request('upload?ad='+$('type').value+'&name='+encodeURIComponent(f.name.slice(0,-4)),f);$('file').value=''}
+ catch(e){fail(e)}
+ finally{sending=false;$('progress').hidden=true;refresh()}
+}
+$('next').onclick=()=>act('next')
+$('stop').onclick=()=>act('stop')
+</script></html>
