@@ -83,6 +83,7 @@
 .player-card:fullscreen .now-playing,
 .player-card.is-fullscreen .now-playing {
   display: none;
+}
 
 @media (max-width: 640px) {
   .liquid-button {
