@@ -125,7 +125,16 @@ let hlsInstance = null;
 const countries = {tr:'Türkiye',us:'ABD',ir:'İran',bh:'Bahreyn'};
 const catalogs = new Map();
 let country = 'tr';
-function currentList(){return country==='tr'?state.channels:catalogs.get(country)||[];}
+const nightX = {
+  name: 'NIGHTX TV', category: 'Internet TV', language: 'Türkçe',
+  note: 'Canlı yayın · NightX', sourceLabel: 'Owncast',
+  source: 'https://parasail-unlinked-kelp.ngrok-free.dev/hls/stream.m3u8'
+};
+function currentList() {
+  const list = country === 'tr' ? state.channels : catalogs.get(country) || [];
+  return [nightX, ...list.filter(channel => channel.source !== nightX.source &&
+    !/^nightx tv(?: · .*)?$/i.test(channel.name))];
+}
 function normalize(value) { return value.toLocaleLowerCase('tr-TR'); }
 function getVisibleChannels() {
   const query = normalize(state.query.trim());
