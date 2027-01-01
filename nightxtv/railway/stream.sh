@@ -1,0 +1,1 @@
+exec ffmpeg -hide_banner -loglevel error -nostdin -re -stream_loop -1 -i channel.mp4 -map 0:v -map 0:a -c copy -f hls -hls_time 4 -hls_list_size 6 -hls_delete_threshold 3 -hls_start_number_source epoch -hls_flags delete_segments+independent_segments+temp_file -hls_segment_filename /tmp/live/tv%d.ts /tmp/live/stream.m3u8
