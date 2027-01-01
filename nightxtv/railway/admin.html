@@ -8,6 +8,14 @@
 <section id="login"><small>YÖNETİCİ</small><h1>Yayın yönetimi</h1><form id="auth"><label for="password">Yönetici şifresi</label><input type="password" autocomplete="current-password" id="password" required><button class="primary">Giriş yap</button></form></section>
 <div id="panel" hidden>
 <section id="live"><small>● YAYINDA</small><h1 id="current"></h1><div class="bar"><button id="next">Sıradaki program →</button><button id="stop">Reklamı bitir</button><button onclick="location.reload()">Çıkış</button></div><p>İzleyiciler değişikliği birkaç saniye gecikmeyle görebilir.</p></section>
+<section><h2>Bağlantıdan ekle</h2>
+<p>Google Drive paylaşım bağlantısı veya doğrudan HTTPS MP4 adresi kullan. Drive’da yalnızca yayınlamak istediğin videoyu bağlantıya sahip herkesin izleyebileceği şekilde paylaş.</p>
+<form id="external">
+<input style="width:100%;margin:10px 0" id="address" type="url" required placeholder="https://drive.google.com/file/d/…" aria-label="Video bağlantısı" autocomplete="off">
+<div class="bar"><input class="name" id="title" required maxlength="95" placeholder="Program adı" aria-label="Program adı">
+<select id="kind" aria-label="Harici video türü"><option value="0">Program</option><option value="1">Reklam</option></select>
+<button class="primary" id="addLink">Kontrol et ve ekle</button></div></form>
+<p>En fazla 6 saat. Kalıcı diskte sadece bağlantı ve bilgiler saklanır. Her oynatmada ağ ve işlemci kullanılır. Drive kotası veya süresi dolan bağlantılar yayını etkileyebilir.</p></section>
 <section><h2>Video ekle</h2><form class="bar" id="upload"><input id="file" type="file" accept="video/mp4,.mp4" required><select id="type" aria-label="Video türü"><option value="0">Program</option><option value="1">Reklam</option></select><button class="primary" id="send">Yükle</button></form>
 <p>MP4 · En fazla 256 MB ve 60 dakika. Kanal logosu eklenir.</p><progress hidden id="progress" max="100"></progress><p id="status"></p><p id="storage"></p></section>
 <section><h2>Program sırası</h2><div id="programs"></div></section><section><h2>Reklamlar</h2><p>Reklam bitince program kaldığı yerden sürer.</p><div id="ads"></div></section>
@@ -20,7 +28,7 @@ function request(path,body=null){
  const x=new XMLHttpRequest()
  x.open('POST','/studio/'+path)
  x.setRequestHeader('Authorization','Bearer '+token)
- if(body)x.upload.onprogress=e=>{if(e.lengthComputable)$('progress').value=100*e.loaded/e.total}
+ if(body instanceof File)x.upload.onprogress=e=>{if(e.lengthComputable)$('progress').value=100*e.loaded/e.total}
  x.onload=()=>{
  let obj
  try{obj=JSON.parse(x.responseText)}catch(e){reject(Error('Sunucu yanıt vermedi. Yükleme durumunu kontrol et.'));return}
@@ -39,7 +47,7 @@ function draw(data){
  const current=data.items.find(x=>x.id===data.now)
  $('current').textContent=current.name
  $('stop').hidden=!current.ad
- $('send').disabled=!!data.busy||sending
+ $('addLink').disabled=$('send').disabled=!!data.busy||sending
  $('status').textContent=data.busy||data.notice
  $('storage').textContent=(data.volume?'Kalıcı disk':'Geçici disk • Yeniden dağıtımda yüklemeler silinebilir')+' · '+data.free+' MB boş'
  let hash=JSON.stringify([data.items,data.now])
@@ -52,7 +60,7 @@ function draw(data){
  const row=document.createElement('div'),label=document.createElement('div')
  row.className='row'
  label.className='name'+(x===current?' active':'')
- label.textContent=(x===current?'● ':'')+x.name
+ label.textContent=(x===current?'● ':'')+x.name+(x.remote?'  •  Harici':'')
  row.append(label)
  function btn(text,op,css=''){const b=document.createElement('button');b.textContent=text;b.className=css;b.onclick=()=>act(op,x.id);row.append(b)}
  if(x!==current)btn(ad?'Reklamı başlat':'Şimdi oynat','play')
@@ -73,6 +81,17 @@ $('auth').onsubmit=e=>{
  e.preventDefault()
  token=Array.from(new TextEncoder().encode($('password').value),n=>n.toString(16).padStart(2,'0')).join('')
  $('password').value='';$('error').textContent='';refresh()
+}
+$('external').onsubmit=async e=>{
+ e.preventDefault()
+ if(sending)return
+ sending=true;$('addLink').disabled=$('send').disabled=true;$('error').textContent=''
+ $('status').textContent='Bağlantı kontrol ediliyor…'
+ try{
+  await request('link',JSON.stringify({name:$('title').value,url:$('address').value,ad:$('kind').value==='1'}))
+  $('external').reset()
+ }catch(e){fail(e)}
+ finally{sending=false;refresh()}
 }
 $('upload').onsubmit=async e=>{
  e.preventDefault()

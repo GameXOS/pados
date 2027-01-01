@@ -1,3 +1,5 @@
+import remote
+from concurrent.futures import ThreadPoolExecutor
 import os, json, time, secrets, shutil, subprocess, threading, tempfile
 from collections import deque
 from pathlib import Path
@@ -26,26 +28,39 @@ def save():
 def parts(folder):
     lines=(folder/'index.m3u8').read_text().splitlines()
     return [(float(line[8:].rstrip(',')),folder/lines[i+1]) for i,line in enumerate(lines) if line.startswith('#EXTINF:')]
-def convert(src,dst,default=False):
+def inspect(src,protocol):
+    raw=subprocess.check_output(['ffprobe','-v','error','-protocol_whitelist',protocol,'-f','mov','-show_entries','stream=codec_type,width,height,duration','-of','json',str(src)],timeout=30)
+    streams=json.loads(raw)['streams']
+    v=next(x for x in streams if x['codec_type']=='video')
+    seconds=float(v.get('duration',0))
+    if v['width']*v['height']>4096*2160 or not 0<seconds<=21600:raise ValueError()
+    return dict(seconds=seconds,audio=any(x['codec_type']=='audio' for x in streams))
+
+def convert(src,dst,default=False,media=None,offset=0):
     args=['ffmpeg','-nostdin','-v','error','-protocol_whitelist','file','-f','mov','-i',str(src)]
     if not default and shutil.disk_usage(dst).free < 64*1024**2:raise ValueError()
     if not default: args[1:1]=["-threads","1"]
     if default: args+=['-c','copy']
     else:
-        probe=subprocess.check_output(['ffprobe','-v','error','-protocol_whitelist','file','-f','mov','-show_streams','-of','json',str(src)],timeout=20)
-        streams=json.loads(probe)['streams']
-        v=next(x for x in streams if x['codec_type']=='video')
-        duration=float(v.get("duration",0))
-        if v["width"]*v["height"]>4096*2160 or not 0<duration<=3600:raise ValueError()
-        if shutil.disk_usage(dst).free < duration*250000+32*1024**2:raise ValueError()
+        if media:
+            args[args.index('file')]='http,tcp'
+            idx=args.index('-i')
+            args[idx:idx]=['-ss',str(offset)]
+            info=media
+        else:
+            info=inspect(src,'file')
+            if info['seconds']>3600 or shutil.disk_usage(dst).free < info['seconds']*250000+32*1024**2:raise ValueError()
         args+=['-i','logo.png']
         audio='0:a:0'
-        if not any(x['codec_type']=='audio' for x in streams):
+        if not info['audio']:
             args+=['-f','lavfi','-i','anullsrc=r=48000:cl=mono']
             audio='2:a'
         args+=['-filter_complex_threads','1','-filter_complex','[0:v:0]fps=25,scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2,setsar=1[v];[1:v]scale=220:34[l];[v][l]overlay=42:30[out]',
                '-map','[out]','-map',audio,'-af','apad','-shortest','-c:v','libx264','-threads','1','-preset','veryfast','-pix_fmt','yuv420p','-g','100','-sc_threshold','0','-crf','24','-maxrate','1600k','-bufsize','3200k','-c:a','aac','-ac','1','-ar','48000','-b:a','80k']
-    subprocess.run(args+['-f','hls','-hls_time','4','-hls_list_size','0',str(dst/'index.m3u8')],check=True,timeout=7200)
+    if media:
+        args[args.index('veryfast')]='ultrafast'
+        args+=['-t',str(min(16,media['seconds']-offset))]
+    subprocess.run(args+['-f','hls','-hls_time','4','-hls_list_size','0',str(dst/'index.m3u8')],check=True,timeout=60 if media else 7200)
     pieces=parts(dst)
     if not pieces or any(d<0 or d>4.49 for d,p in pieces):raise ValueError()
     return sum(d for d,p in pieces)
@@ -54,37 +69,88 @@ def find(key):
 def following(key):
     ids=['base']+[x['id'] for x in items if not x['ad']]
     return ids[(ids.index(key)+1)%len(ids)] if key in ids else 'base'
+def chunk(item,start):
+    tmp=tempfile.TemporaryDirectory()
+    with remote.gateway(item['url']) as url:
+        convert(url,Path(tmp.name),media=item,offset=start)
+    return tmp,parts(Path(tmp.name))
+
+pool=ThreadPoolExecutor(max_workers=1)
 def broadcast():
-    global now,target,resume
+    global now,target,resume,notice
     fallback=Path(tempfile.mkdtemp())
     convert('channel.mp4',fallback,True)
     window=deque()
     seq=int(time.time())
     disc=0
     pos=0
+    cached=None
+    pending=None
+    cut=True
     while True:
         with lock:
             if target=="resume":
                 (now,pos),resume=resume,None
-                clips=parts(fallback if now=="base" else data/now)
                 target=None
+                cut=True
             elif target:
                 if find(target)['ad']:
                     if not resume:resume=(now,pos)
                 else:resume=None
                 now,pos=target,0
                 target=None
-            if pos==0:clips=parts(fallback if now=='base' else data/now)
-            if pos>=len(clips):
-                wake.set()
-                if resume: (now,pos),resume=resume,None
-                else:now,pos=following(now),0
+                cut=True
+            wake.clear()
+            item=find(now)
+            external='url' in item
+            if external and pos*4>=item['seconds']:
+                now,pos=following(now),0
+                cut=True
+                continue
+            if external:
+                start=pos//4*16
+                ident=(now,start)
+                if cached is None or cached[0]!=ident:
+                    if pending is None or pending[0]!=ident:
+                        if pending:pending[1].cancel()
+                        pending=(ident,pool.submit(chunk,item,start))
+                    future=pending[1]
+                else:future=None
+            else:
+                if pending:pending[1].cancel()
+                cached=pending=future=None
                 clips=parts(fallback if now=='base' else data/now)
-                if pos>=len(clips):now,pos=following(now),0;continue
-            duration,src=clips[pos]
+        if future:
+            try:
+                deadline=time.monotonic()+18
+                while not future.done() and not wake.wait(.15):
+                    if time.monotonic()>deadline:raise TimeoutError()
+                if wake.is_set():continue
+                cached=(ident,*future.result())
+                pending=None
+                cut=True
+            except Exception:
+                with lock:
+                    notice='Kaynak okunamadı, yedek yayına geçildi • '+item['name']
+                    now,pos,resume='base',0,None
+                    cut=True
+                continue
+        with lock:
+            if wake.is_set():continue
+            if external:
+                clips=cached[2]
+                if start+16<item['seconds'] and not pending:
+                    pending=((now,start+16),pool.submit(chunk,item,start+16))
+            idx=pos%4 if external else pos
+            if idx>=len(clips):
+                if resume:(now,pos),resume=resume,None
+                else:now,pos=following(now),0
+                cut=True
+                continue
+            duration,src=clips[idx]
             filename=f'tv{seq}.ts'
             shutil.copyfile(src,live/filename)
-            window.append((seq,filename,duration,pos==0 or wake.is_set()))
+            window.append((seq,filename,duration,cut))
             wake.clear()
             if len(window)>12:(live/window.popleft()[1]).unlink(missing_ok=True)
             active=list(window)[-6:]
@@ -98,7 +164,17 @@ def broadcast():
             tmp.replace(live/'stream.m3u8')
             seq+=1
             pos+=1
-        wake.wait(duration)
+            cut=False
+            if external and idx+1==len(clips) and start+16<item['seconds']:
+                pos=(start//16+1)*4
+            elif idx+1==len(clips):
+                # Apply the transition only after the last segment has played.
+                cut=True
+        if not wake.wait(duration) and cut:
+            with lock:
+                if not target:
+                    if resume:(now,pos),resume=resume,None
+                    else:now,pos=following(now),0
 
 def upload(handler,name,ad,size):
     global busy,notice
@@ -140,13 +216,19 @@ class API(BaseHTTPRequestHandler):
         with lock:
             if len(password.decode())<16:return self.reply(503,error='Railway’de NIGHTX_ADMIN_PASSWORD ayarla. En az 16 karakter kullan.')
             while failures and failures[0]<time.time()-60:failures.popleft()
-            if len(failures)>=12:return self.reply(429,error='Bir dakika bekle.')
             if not secrets.compare_digest(self.headers.get('Authorization','').encode(),b'Bearer '+password.hex().encode()):
+                if len(failures)>=12:return self.reply(429,error='Bir dakika bekle.')
                 failures.append(time.time())
                 return self.reply(401,error='Şifre yanlış.')
-            if op=='state':return self.reply(items=[base]+items,now=now,busy=busy,notice=notice,volume=os.getenv('RAILWAY_VOLUME_MOUNT_PATH')==str(data),free=shutil.disk_usage(data).free//1048576)
+            if op=='state':return self.reply(items=[dict(id=y["id"],name=y["name"],ad=y["ad"],remote="url" in y) for y in [base]+items],now=now,busy=busy,notice=notice,volume=os.getenv('RAILWAY_VOLUME_MOUNT_PATH')==str(data),free=shutil.disk_usage(data).free//1048576)
             x=find(key)
-            if op=='upload':
+            if op=='link':
+                if shutil.disk_usage(data).free<1024**2:return self.reply(400,error='Diskte yer aç.')
+                if busy:return self.reply(409,error='Diğer işlem devam ediyor.')
+                size=int(self.headers.get('Content-Length') or 0)
+                if not 0<size<=8192:return self.reply(400,error='Bağlantı geçersiz.')
+                busy='Bağlantı kontrol ediliyor…'
+            elif op=='upload':
                 if busy:return self.reply(409,error='Diğer yükleme devam ediyor.')
                 size=int(self.headers.get('Content-Length') or 0)
                 if not 0<size<=256*1024**2 or shutil.disk_usage(data).free<size+64*1024**2:return self.reply(400,error='Dosya sınırı veya boş alan yetersiz.')
@@ -176,6 +258,22 @@ class API(BaseHTTPRequestHandler):
                         items[a],items[b]=items[b],items[a]
                         save()
             else:return self.reply(400,error='İşlem artık geçerli değil.')
+        if op=='link':
+            try:
+                payload=json.loads(self.rfile.read(size))
+                address=remote.normalize(payload['url'].strip())
+                title=str(payload['name']).strip()[:95] or 'Harici video'
+                with remote.gateway(address) as source:meta=inspect(source,'http,tcp')
+                with lock:
+                    items.append(dict(id=secrets.token_hex(12),name=title,ad=payload.get('ad') is True,url=address,**meta))
+                    try:save()
+                    except Exception:
+                        items.pop()
+                        raise
+                    notice='Eklendi • '+title
+            except Exception:
+                return self.reply(400,error='MP4 okunamadı. Herkese açık HTTPS bağlantısı ve kısmi indirme desteği gerekli. Drive izin veya kota uyarısı veriyorsa başka kaynak kullan.')
+            finally:busy=''
         if op=='upload':
             try:upload(self,name,q.get('ad')=='1',size)
             except Exception:
