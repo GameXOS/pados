@@ -18,7 +18,7 @@ def parse(text):
         else:raise ValueError()
         if not re.fullmatch('[a-zA-Z0-9_-]{11}',key):raise ValueError()
         if key not in ids:ids.append(key)
-    if len(ids)>100:raise ValueError()
+    if len(ids)>200:raise ValueError()
     return ids
 
 def publish(folder,ids):

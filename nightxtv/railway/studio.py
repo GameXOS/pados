@@ -233,7 +233,7 @@ class API(BaseHTTPRequestHandler):
                 try:
                     ids=youtube.parse(payload)
                 except ValueError:
-                    return self.reply(400,error='Her satıra bir YouTube video bağlantısı yaz. En fazla 100 video ekleyebilirsin.')
+                    return self.reply(400,error='Her satıra bir YouTube video bağlantısı yaz. En fazla 200 video ekleyebilirsin.')
                 try:
                     youtube.publish(data,ids)
                     youtube.publish(live,ids)
@@ -313,6 +313,16 @@ if __name__=='__main__':
             marker.touch()
         except (OSError,ValueError):
             print('Algomii listesi kaydedilemedi.')
+    mix_marker=data/'nightx-116.imported'
+    if not mix_marker.exists():
+        try:
+            if videos==youtube.parse(Path(__file__).with_name('algomii-100.txt').read_text()):
+                mixed=youtube.parse(Path(__file__).with_name('nightx-116.txt').read_text())
+                youtube.publish(data,mixed)
+                videos[:]=mixed
+            mix_marker.touch()
+        except (OSError,ValueError):
+            print('Karma liste kaydedilemedi.')
     youtube.publish(live,videos)
     server=ThreadingHTTPServer(('127.0.0.1',9090),API)
     threading.Thread(target=server.serve_forever,daemon=True).start()
