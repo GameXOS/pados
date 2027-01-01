@@ -302,6 +302,17 @@ class API(BaseHTTPRequestHandler):
             finally:busy=''
         self.reply()
 if __name__=='__main__':
+    # One-time import. Never replace a populated or subsequently cleared queue.
+    marker=data/'algomii-100.imported'
+    if not marker.exists():
+        try:
+            if not videos:
+                initial=youtube.parse(Path(__file__).with_name('algomii-100.txt').read_text())
+                youtube.publish(data,initial)
+                videos[:]=initial
+            marker.touch()
+        except (OSError,ValueError):
+            print('Algomii listesi kaydedilemedi.')
     youtube.publish(live,videos)
     server=ThreadingHTTPServer(('127.0.0.1',9090),API)
     threading.Thread(target=server.serve_forever,daemon=True).start()
