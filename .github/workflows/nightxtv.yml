@@ -1,29 +1,16 @@
-name: NIGHTX TV
+name: NIGHTX TV psikopatordekk video list
 on:
   push:
-    branches: [main]
-    paths: ['nightxtv/**', '.github/workflows/nightxtv.yml']
-  workflow_dispatch:
-  schedule:
-    - cron: '17 * * * *'
+    branches: [nightxtv/ordek-list]
 permissions:
   contents: read
 jobs:
-  plan:
+  list:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 4
     steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - run: python3 nightxtv/channel.py check
-      - name: Owncast public status
-        continue-on-error: true
-        env:
-          BASE: ${{ vars.NIGHTX_PUBLIC_URL }}
-        run: |
-          if [[ -z "$BASE" ]]; then
-            echo "NIGHTX_PUBLIC_URL tanımlı değil. Dış kontrol atlandı." >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
-          curl --proto '=https' --max-time 12 -fsS "${BASE%/}/api/status" | jq -e '.online == true'
+      - run: |
+          pip install -q yt-dlp
+          for tab in videos shorts; do
+            yt-dlp --flat-playlist --skip-download --playlist-end 110 --print 'LINK %(playlist_channel_id)s %(id)s %(duration)s %(title)s' "https://www.youtube.com/@psikopatordekk/$tab" || true
+          done
