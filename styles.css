@@ -82,18 +82,7 @@
 
 .player-card:fullscreen .now-playing,
 .player-card.is-fullscreen .now-playing {
-  position: absolute;
-  left: 50%;
-  bottom: 5.75rem;
-  z-index: 4;
-  width: min(42rem, calc(100vw - 2rem));
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  border-radius: 1.25rem;
-  background: rgba(2, 8, 23, 0.35);
-  transform: translateX(-50%);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-}
+  display: none;
 
 @media (max-width: 640px) {
   .liquid-button {
@@ -463,6 +452,3 @@ body:has(.boot-screen[hidden]) .app-shell{animation:none!important}
 #quiet-options label{display:block;margin:.6rem 0}
 #quiet-options input{width:1.1rem;height:1.1rem;vertical-align:middle;accent-color:#549cff}
 #quiet-options small,#quiet-options span{color:#9ddaff}
-
-/* Show recovery actions only when available. */
-.now-playing:not(:has(a:not([hidden]),button:not([hidden]))) {display:none}

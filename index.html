@@ -7,7 +7,7 @@
     <meta name="description" content="A GitHub Pages web TV interface for organizing channels, opening the GameXOS YouTube channel, importing legal IPTV playlists, and playing live HLS streams." />
     <link rel="icon" href="assets/logo.svg" type="image/svg+xml" />
     <link rel="preload" as="image" href="assets/quantum.webp" />
-    <link rel="stylesheet" href="styles.css?v=compact10" />
+    <link rel="stylesheet" href="styles.css?v=fullscreen11" />
   <link rel="preconnect" href="https://tv8.daioncdn.net" crossorigin />
   </head>
   <body>
@@ -55,7 +55,7 @@
           <div><p class="eyebrow">GitHub Pages IPTV Player</p><h1>YouTube TV Hub</h1></div>
         </header>
         <section class="search-panel" aria-labelledby="search-title">
-          <div class="quick-tv"><button id="tv8-inline" type="button">▶ TV8 Canlı</button></div>
+          <div class="quick-tv"><button id="tv8-inline" type="button">▶ TV8 Canlı</button><span>Hub oynatıcısı</span></div>
           <nav class="countries" aria-label="Ülke seç">
             <button data-country="tr" aria-pressed="true">Türkiye</button>
             <button data-country="us" aria-pressed="false">ABD</button>
@@ -81,7 +81,14 @@
         </section>
       </aside>
       <main class="main-stage">
-        <span hidden id="signal-label"></span>
+        <section class="hero">
+          <div>
+            <p class="eyebrow">Live stream media center</p>
+            <h2>Watch legal live TV streams in one middle player.</h2>
+            <p>Türksat 4A is a satellite platform. Phones, tablets, and browsers cannot receive satellite TV directly from Wi‑Fi or Bluetooth, but this app can play official web/HLS streams, IPTV playlists, or streams from a tuner on your local network.</p>
+          </div>
+          <div class="signal-card" aria-label="Connection status"><div class="signal-ring"><span></span></div><strong id="signal-label">Ready</strong><small>Wi‑Fi / LAN stream input</small></div>
+        </section>
         <section class="player-card" aria-labelledby="player-title">
           <div class="player-frame">
 
@@ -90,7 +97,7 @@
               <a class="youtube-button" href="https://www.youtube.com/@GameXOS" target="_blank" rel="noopener">▶ @GameXOS</a>
               <iframe id="youtube-frame" title="YouTube video" hidden src="about:blank" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>
             </div>
-            <div id="player-empty" class="player-empty"><img src="assets/quantum.webp" alt="" /></div>
+            <div id="player-empty" class="player-empty"><img src="assets/quantum.webp" alt="" /><p>Select the YouTube channel, paste an HLS/M3U8 URL, or import a legal playlist.</p></div>
             <div class="liquid-controls liquid-channel-controls" aria-label="Channel controls">
               <button id="previous-channel-button" class="liquid-button" type="button" aria-label="Previous channel">‹</button>
               <button id="next-channel-button" class="liquid-button" type="button" aria-label="Next channel">›</button>
@@ -112,14 +119,14 @@
             <a id="youtube-open-button" href="https://www.youtube.com/@GameXOS" target="_blank" rel="noopener">@GameXOS ↗</a></nav>
             <input aria-label="YouTube video bağlantısı" type="url" id="yt-url" placeholder="YouTube video bağlantısı" required />
             <button type="submit">Hub’da izle</button>
-            <button id="favorite-button" type="button" class="ghost-button" aria-pressed="false">☆ Favorite</button>
           </form>
-          <div class="now-playing"><div><h3 hidden id="player-title">No channel selected</h3><a hidden id="official-tv8" style="color:#77dfff" href="https://www.tv8.com.tr/canli-yayin" target="_blank" rel="noopener">TV8 resmî canlı yayını aç ↗</a><button id="tv8-fallback" type="button" hidden>Tekrar dene</button><p hidden id="channel-meta">Choose a channel from the list to start.</p></div></div>
+          <div class="now-playing"><div><p class="eyebrow">Now playing</p><h3 id="player-title">No channel selected</h3><a hidden id="official-tv8" style="color:#77dfff" href="https://www.tv8.com.tr/canli-yayin" target="_blank" rel="noopener">TV8 resmî canlı yayını aç ↗</a><button id="tv8-fallback" type="button" hidden>Tekrar dene</button><p id="channel-meta">Choose a channel from the list to start.</p></div><button id="favorite-button" type="button" class="ghost-button" aria-pressed="false">☆ Favorite</button></div>
         </section>
         <section class="tools-grid" aria-label="Stream tools">
           <form id="stream-form" class="tool-card"><h3>Play a live stream URL</h3><p>Paste an official HLS (.m3u8), MP4, or browser-supported stream URL.</p><label for="stream-name">Channel name</label><input id="stream-name" type="text" placeholder="My Türksat Stream" /><label for="stream-url">Stream URL</label><input id="stream-url" type="url" placeholder="https://example.com/live/channel.m3u8" required /><button type="submit">Play stream</button></form>
           <form id="playlist-form" class="tool-card"><h3>Import M3U playlist</h3><p>Add legal IPTV channels from a local M3U file exported by your provider or tuner.</p><label for="playlist-file">M3U playlist</label><input id="playlist-file" type="file" accept=".m3u,.m3u8,audio/x-mpegurl,application/vnd.apple.mpegurl" /><button type="submit">Import playlist</button></form>
           <div class="tool-card internet-card"><h3>Live TV • IPTV-Org</h3><p>Seçtiğin ülkenin listesini yayını durdurmadan yenile.</p><button id="remote-playlist-button" type="button">Load public streams</button><small id="remote-playlist-status">Source: iptv-org Turkey public playlist</small></div>
+          <div class="tool-card connection-card"><h3>Wi‑Fi / Bluetooth notes</h3><ul><li>Wi‑Fi can carry IPTV streams from official broadcasters, apps, or LAN tuners.</li><li>Bluetooth is for nearby device pairing and cannot carry Türksat satellite broadcast signals.</li><li>To receive every satellite channel, connect a DVB‑S2 dish/tuner and expose legal streams over LAN.</li></ul></div>
         </section>
       </main>
     </div>
