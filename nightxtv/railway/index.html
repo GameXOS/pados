@@ -1,12 +1,12 @@
 <!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>NIGHTX TV • Zihin Molası</title>
-<style>body{margin:0;background:#091029;color:white;font:18px Arial}video{width:100%;height:100vh;display:block}button{position:absolute;top:48%;left:50%;transform:translateX(-50%);border:none;border-radius:40px;background:#57edd1;color:#091029;font:bold 20px Arial;padding:16px 32px}</style>
-<video id="v" controls playsinline></video><button id="play">NIGHTX TV ▶ İzle</button>
+<title>NIGHTX TV • Yayın</title>
+<style>body{margin:0;background:#091029;color:white;font:18px Arial}iframe{border:0}iframe,video{width:100%;height:100vh;display:block}button{position:absolute;top:48%;left:50%;transform:translateX(-50%);border:none;border-radius:40px;background:#57edd1;color:#091029;font:bold 20px Arial;padding:16px 32px}</style>
+<div id="slot"></div><video id="v" controls playsinline></video><button id="play">NIGHTX TV ▶ İzle</button>
 <script src="https://cdn.jsdelivr.net/npm/hls.js@1.6.13/dist/hls.min.js"></script>
 <script>
 var b=document.getElementById('play'),v=document.getElementById('v'),h;
 function retry(){b.style.display='block';b.innerText='Yeniden dene'}
-function start(){
+function normal(){
  if(h)h.destroy();
  if(v.canPlayType('application/vnd.apple.mpegurl'))v.src='stream.m3u8';
  else if(window.Hls&&Hls.isSupported()){
@@ -15,5 +15,79 @@ function start(){
  }else{b.innerText='Bu tarayıcı HLS desteklemiyor';return}
  var p=v.play();if(p&&p.catch)p.catch(retry)
 }
-v.onplaying=function(){b.style.display='none'};v.onerror=retry;b.onclick=start;b.focus();
+v.onplaying=function(){b.style.display='none'};v.onerror=retry;b.onclick=function(){mode='';started=true;switchMode()};b.focus();
+var started=false,ids=[],offset=0,player=null,index=0,errors=0,mode='',disabled=false,timer;
+function inSlot(ms){
+ var hour=new Date(ms+10800000).getUTCHours();
+ return hour>=20
+}
+function reset(){
+ clearTimeout(timer);
+ if(player&&player.destroy)player.destroy();
+ player=null;
+ document.getElementById('slot').innerHTML='';
+ if(h){h.destroy();h=null}
+ v.onerror=null;v.pause();v.removeAttribute('src');v.load();
+}
+function fallback(){
+ disabled=true;switchMode()
+}
+function advance(failed){
+ if(mode!=='yt')return;
+ errors=failed?errors+1:0;
+ if(errors>=ids.length)return fallback();
+ index=(index+1)%ids.length;
+ player.loadVideoById(ids[index])
+}
+function openPlayer(){
+ if(mode!=='yt'||player)return;
+ player=new YT.Player('yt',{width:'100%',height:'100%',videoId:ids[index],
+ playerVars:{playsinline:1,autoplay:1,origin:location.origin},
+ events:{
+ onReady:function(e){clearTimeout(timer);e.target.playVideo()},
+ onError:function(){advance(true)},
+ onStateChange:function(e){
+ if(e.data===1)errors=0;
+ if(e.data===0)advance(false)
+ }
+ }})
+}
+window.onYouTubeIframeAPIReady=openPlayer;
+function switchMode(){
+ var active=inSlot(Date.now()+offset);
+ if(!active)disabled=false;
+ var next=active&&ids.length&&!disabled?'yt':'tv';
+ if(mode!==next)b.innerText=next==='yt'?'YouTube Kuşağı ▶ İzle':'NIGHTX TV ▶ İzle';
+ if(!started||mode===next)return;
+ reset();mode=next;v.style.display=next==='yt'?'none':'block';
+ if(next==='tv'){v.onerror=retry;normal();return}
+ b.style.display='none';index=errors=0;
+ document.getElementById('slot').innerHTML='<div id="yt"></div>';
+ timer=setTimeout(fallback,12000);
+ if(window.YT&&YT.Player)openPlayer();
+ else{
+  var script=document.createElement('script');
+  script.src='https://www.youtube.com/iframe_api';script.onerror=fallback;
+  document.head.appendChild(script)
+ }
+}
+function poll(){
+ var x=new XMLHttpRequest();
+ x.open('GET','/youtube.json');x.timeout=6000;
+ x.onload=function(){
+ if(x.status!==200)return;
+ var date=Date.parse(x.getResponseHeader('Date'));
+ if(isFinite(date))offset=date-Date.now();
+ var list=JSON.parse(x.responseText);
+ if(ids.join()!=list.join()){
+  ids=list;disabled=false;
+  if(mode==='yt')mode=''
+ }
+ switchMode()
+ };
+ x.send()
+}
+poll();setInterval(poll,30000);
+setInterval(function(){switchMode()},1000);
+document.addEventListener('visibilitychange',function(){if(!document.hidden)poll()})
 </script></html>

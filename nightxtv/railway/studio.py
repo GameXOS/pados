@@ -1,3 +1,4 @@
+import youtube
 import remote
 from concurrent.futures import ThreadPoolExecutor
 import os, json, time, secrets, shutil, subprocess, threading, tempfile
@@ -12,6 +13,8 @@ for folder in (live,data): folder.mkdir(parents=True,exist_ok=True)
 password=os.environ.pop('NIGHTX_ADMIN_PASSWORD','').encode()
 db=data/'nightx.json'
 items=json.loads(db.read_text()) if db.exists() else []
+schedule=data/'youtube.json'
+videos=json.loads(schedule.read_text()) if schedule.exists() else []
 base=dict(id='base',name='Zihin Molası • 6 bölüm',ad=False)
 lock=threading.RLock()
 wake=threading.Event()
@@ -213,6 +216,12 @@ class API(BaseHTTPRequestHandler):
         q=dict((k,v[0]) for k,v in parse_qs(url.query).items())
         op=url.path.split('/')[-1]
         key=q.get('id')
+        if op=='youtube':
+            try:
+                size=int(self.headers.get('Content-Length','0'))
+                if not 0<size<=65536:raise ValueError()
+                payload=self.rfile.read(size).decode()
+            except ValueError:return self.reply(400,error='Liste boyutu geçersiz.')
         with lock:
             if len(password.decode())<16:return self.reply(503,error='Railway’de NIGHTX_ADMIN_PASSWORD ayarla. En az 16 karakter kullan.')
             while failures and failures[0]<time.time()-60:failures.popleft()
@@ -220,7 +229,18 @@ class API(BaseHTTPRequestHandler):
                 if len(failures)>=12:return self.reply(429,error='Bir dakika bekle.')
                 failures.append(time.time())
                 return self.reply(401,error='Şifre yanlış.')
-            if op=='state':return self.reply(items=[dict(id=y["id"],name=y["name"],ad=y["ad"],remote="url" in y) for y in [base]+items],now=now,busy=busy,notice=notice,volume=os.getenv('RAILWAY_VOLUME_MOUNT_PATH')==str(data),free=shutil.disk_usage(data).free//1048576)
+            if op=='youtube':
+                try:
+                    ids=youtube.parse(payload)
+                except ValueError:
+                    return self.reply(400,error='Her satıra bir YouTube video bağlantısı yaz. En fazla 100 video ekleyebilirsin.')
+                try:
+                    youtube.publish(data,ids)
+                    youtube.publish(live,ids)
+                except OSError:return self.reply(500,error='Liste yazılamadı. Disk alanını kontrol et.')
+                videos[:]=ids
+                return self.reply(count=len(ids))
+            if op=='state':return self.reply(youtube=videos,items=[dict(id=y["id"],name=y["name"],ad=y["ad"],remote="url" in y) for y in [base]+items],now=now,busy=busy,notice=notice,volume=os.getenv('RAILWAY_VOLUME_MOUNT_PATH')==str(data),free=shutil.disk_usage(data).free//1048576)
             x=find(key)
             if op=='link':
                 if shutil.disk_usage(data).free<1024**2:return self.reply(400,error='Diskte yer aç.')
@@ -282,6 +302,7 @@ class API(BaseHTTPRequestHandler):
             finally:busy=''
         self.reply()
 if __name__=='__main__':
+    youtube.publish(live,videos)
     server=ThreadingHTTPServer(('127.0.0.1',9090),API)
     threading.Thread(target=server.serve_forever,daemon=True).start()
     broadcast()
