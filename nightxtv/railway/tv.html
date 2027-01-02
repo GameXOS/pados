@@ -1,0 +1,31 @@
+<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NIGHTX TV • Kanal rehberi</title>
+<style>
+*{box-sizing:border-box}body{background:#081226;color:#f3f8ff;margin:4%;font:17px Arial,sans-serif}header{display:flex;justify-content:space-between;align-items:center}img{width:32%;max-width:205px}a{color:#70eee0;text-decoration:none}header a{border:1px solid #467285;padding:12px;border-radius:8px}h1{letter-spacing:-1px;margin:40px 0 10px}p{color:#adc2da;margin:0 0 24px}main a{display:inline-block;vertical-align:top;width:23%;margin:0 2% 2% 0;padding:19px 15px;height:155px;background:#122541;border-radius:14px;border-top:3px solid #47e6d1;font-weight:bold}main a:nth-child(3n){border-color:#ffae76}main a:nth-child(3n+2){border-color:#92a5ff}main a:last-child{background:#453078}a:hover,a:focus{outline:3px solid #fff;background:#22416b}b,span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}b{font-size:23px;color:white;margin:14px 0 8px}span{font-size:16px;color:#ccdced;font-weight:normal}
+@media(max-width:900px){main a{width:31%}}@media(max-width:640px){main a{width:48%;height:135px;padding:12px}b{font-size:19px}}
+</style><header><img src="/logo.png" alt="NightX TV"><a href="/playlist.m3u" download>IPTV listesi ↓</a></header>
+<h1>Kanal rehberi</h1><p>101 ana yayın · 102–121 tekrarlanan programlar</p><main id="grid">Yükleniyor…</main>
+<script>
+var g=document.getElementById('grid'),r=new XMLHttpRequest();
+r.open('GET','/network.json');
+r.onerror=function(){g.textContent='Rehber yüklenemedi. Sayfayı yenile.'};
+r.onload=function(){
+ if(r.status!==200)return r.onerror();
+ g.textContent='';
+ JSON.parse(r.responseText).forEach(function(row,i){
+ var a=document.createElement('a'),b=document.createElement('b'),s=document.createElement('span');
+ a.href='/?ch='+(101+i);a.textContent=(101+i)+'　▶';b.textContent=row[0];s.textContent=row[1];a.title=row.join(' • ');
+ a.appendChild(b);a.appendChild(s);g.appendChild(a)
+ });
+ g.firstChild.focus()
+};
+document.onkeydown=function(e){
+ var k=e.keyCode,a=g.children,i=Array.prototype.indexOf.call(a,document.activeElement);
+ if(i<0||k<37||k>40)return;
+ var cols=1;while(cols<a.length&&a[cols].offsetTop===a[0].offsetTop)cols++;
+ var next=i+[-1,-cols,1,cols][k-37];
+ if(next>=0&&a[next]){e.preventDefault();a[next].focus()}
+ else if(next<0)document.querySelector('header a').focus()
+};
+r.send()
+</script></html>

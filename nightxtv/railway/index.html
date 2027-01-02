@@ -15,26 +15,28 @@
 #wide:focus,#wide:hover,body.awake #wide{opacity:1}
 .youtube #wide{display:none}
 @media(max-height:350px){.youtube #station{height:28px;font-size:11px}}
-</style>
+#guide{position:absolute;left:3%;top:14%;padding:12px;background:#091029;color:white;text-decoration:none;border-radius:10px;opacity:0}#guide:focus,#guide:hover,body.awake #guide,body:not(.youtube) video:paused~#guide{opacity:1}.youtube #guide{display:none}</style>
 <div id="brand"><img src="/logo.png" alt="NIGHTX TV"></div>
 <div id="slot"></div><video id="v" controls playsinline></video><button id="play">NIGHTX TV ▶ İzle</button>
 <div id="station"><span id="program">NIGHTX TV</span><span id="clock"></span></div>
-<button id="wide">⛶ Tam ekran</button>
+<a id="guide" href="/tv.html" style="opacity:1">☷ Kanallar</a><button id="wide">⛶ Tam ekran</button>
 <script src="https://cdn.jsdelivr.net/npm/hls.js@1.6.13/dist/hls.min.js"></script>
 <script>
+var selected=location.search.match(/[?&]ch=(10[1-9]|11[0-9]|12[01])(&|$)/),channel=selected?Number(selected[1]):101;
+var streamPath=channel===101?'stream.m3u8':'/tv/'+channel+'/stream.m3u8';
 var b=document.getElementById('play'),v=document.getElementById('v'),h;
 function retry(){b.style.display='block';b.innerText='Yeniden dene'}
 function normal(){
  if(h)h.destroy();
- if(v.canPlayType('application/vnd.apple.mpegurl'))v.src='stream.m3u8';
+ if(v.canPlayType('application/vnd.apple.mpegurl'))v.src=streamPath;
  else if(window.Hls&&Hls.isSupported()){
- h=new Hls();h.loadSource('stream.m3u8');h.attachMedia(v);
+ h=new Hls();h.loadSource(streamPath);h.attachMedia(v);
  h.on(Hls.Events.FRAG_CHANGED,function(e,d){segment=d.frag.relurl;caption()});
  h.on(Hls.Events.ERROR,function(e,d){if(d.fatal)retry()});
  }else{b.innerText='Bu tarayıcı HLS desteklemiyor';return}
  var p=v.play();if(p&&p.catch)p.catch(retry)
 }
-v.onplaying=function(){b.style.display='none'};v.onerror=retry;b.onclick=function(){mode='';started=true;switchMode()};b.focus();
+v.onplaying=function(){document.getElementById('guide').style.opacity='';b.style.display='none'};v.onerror=retry;b.onclick=function(){mode='';started=true;switchMode()};b.focus();
 var started=false,ids=[],offset=0,player=null,index=0,errors=0,mode='',disabled=false,timer;
 function inSlot(ms){
  var hour=new Date(ms+10800000).getUTCHours();
@@ -92,7 +94,7 @@ function switchMode(){
   document.head.appendChild(script)
  }
 }
-function poll(){
+function poll(){if(channel!==101)return;
  var x=new XMLHttpRequest();
  x.open('GET','/youtube.json');x.timeout=6000;
  x.onload=function(){
@@ -117,8 +119,8 @@ function caption(){
 }
 function titles(){
  if(mode==='yt')return;
- var r=new XMLHttpRequest();r.open('GET','/names.json');r.timeout=5000;
- r.onload=function(){if(r.status===200){names=JSON.parse(r.responseText);caption()}};
+ var r=new XMLHttpRequest();r.open('GET',channel===101?'/names.json':'/network.json');r.timeout=5000;
+ r.onload=function(){if(r.status===200){var list=JSON.parse(r.responseText);names=channel===101?list:{current:list[channel-101].join(' • ')};caption()}};
  r.send()
 }
 function showWide(){

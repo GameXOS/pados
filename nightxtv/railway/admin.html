@@ -2,12 +2,20 @@
 <title>NIGHTX TV • Yayın yönetimi</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#090e19;color:#f3f6ff;font:16px/1.5 system-ui}main{max-width:980px;margin:auto;padding:20px}header,.row,.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}header{padding:12px 0 26px;letter-spacing:1px}b{font-size:23px;letter-spacing:-1px}em,small,a{color:#68e7d4}a{margin-left:auto}section{background:#111b2c;border:1px solid #26354b;padding:20px;border-radius:18px;margin-bottom:16px}#login{max-width:440px;margin:10vh auto}h1,h2{margin:5px 0 15px;overflow-wrap:anywhere}h2{font-size:18px}p{color:#b5c4da;margin:9px 0}button,input,select{font:inherit;color:inherit;border:1px solid #36455d;background:#202d43;border-radius:10px;padding:10px;max-width:100%;min-height:44px}button{cursor:pointer}button:disabled{opacity:.4}button:hover{border-color:#68e7d4}.primary{background:#68e7d4;color:#062622;font-weight:700}.danger,#error{color:#ff999f}#storage{color:#ffd493}.name{flex:1 1 190px;overflow-wrap:anywhere}.row{border-top:1px solid #29374e;padding:14px 0}.active{color:#68e7d4}#password{width:100%;margin-bottom:14px}small{letter-spacing:2px;font-weight:bold}#live{background:linear-gradient(115deg,#113940,#121d32)}progress{width:100%;accent-color:#68e7d4}#error{position:sticky;top:4px;background:#090e19}
-</style>
+#tune label{display:block;flex:1;margin:14px 0;color:#a7bcd5}#tune label>*{display:block;width:100%;margin-top:7px}#restore{background:#253958;color:white}a{color:#69e9dd}#saved{color:#65eadb}</style>
 <main><header><b>NIGHT<em>X</em> TV</b> STUDIO <a href="/" target="_blank" rel="noopener">Yayını izle ↗</a></header>
 <div id="error" role="alert"></div>
 <section id="login"><small>YÖNETİCİ</small><h1>Yayın yönetimi</h1><form id="auth"><label for="password">Yönetici şifresi</label><input type="password" autocomplete="current-password" id="password" required><button class="primary">Giriş yap</button></form></section>
 <div id="panel" hidden>
 <section id="live"><small>● YAYINDA</small><h1 id="current"></h1><div class="bar"><button id="next">Sıradaki program →</button><button id="stop">Reklamı bitir</button><button onclick="location.reload()">Çıkış</button></div><p>İzleyiciler değişikliği birkaç saniye gecikmeyle görebilir.</p></section>
+<section><small>101 – 121 • KANAL YÖNETİMİ</small><h2>Tematik kanallar</h2>
+<div class="bar"><a href="/tv.html" target="_blank">Kanal rehberi ↗</a>　<a href="/playlist.m3u" download>IPTV listesi ↓</a></div>
+<p>101 ana kanalını yukarıdan yönet. Diğer kanallar seçtiğin programı tekrarlar. Yerel yüklemeler ana sırada da kalır.</p>
+<form id="tune"><label>Kanal <select id="pick"></select></label>
+<div class="bar"><label>Kanal adı<input id="cname" maxlength="28" required></label><label>Program başlığı<input id="ctitle" maxlength="54" required></label></div>
+<label>Yayın kaynağı <select id="clip"></select></label>
+<p id="hint"></p><div class="bar"><button>Kaydet</button><button type="button" id="restore">Varsayılana dön</button><a id="watch" target="_blank">İzle ↗</a></div>
+<p id="saved" role="status"></p></form></section>
 <section><small>HER GÜN · 20.00 – 00.00 · TÜRKİYE</small><h2>YouTube Kuşağı</h2>
 <p>Her satıra bir video veya Shorts bağlantısı yapıştır. En fazla 200 video sırayla döner. Listeyi boş kaydedersen kuşak kapanır.</p>
 <form id="ytForm"><textarea id="ytLinks" aria-label="YouTube video bağlantıları" rows="5" placeholder="https://www.youtube.com/watch?v=…" style="width:100%;padding:12px;color:white;background:#091029;border:1px solid #36455d;border-radius:12px;font:inherit"></textarea>
@@ -60,7 +68,42 @@ $('ytForm').onsubmit=async e=>{
   $('error').textContent=''
  }catch(e){fail(e)}
 }
+let channelsData,signature=''
+function tune(){
+ const n=$('pick').value, defaults=channelsData.channels[n-101], cfg=channelsData.stations[n]||{}
+ $('cname').value=cfg.name||defaults[0]
+ $('ctitle').value=cfg.title||defaults[1]
+ $('clip').value=cfg.source||''
+ $('hint').textContent='Varsayılan program • '+defaults[1]
+ $('watch').href='/?ch='+n
+ $('saved').textContent=''
+}
+$('pick').onchange=tune
+$('clip').onchange=()=>{$('ctitle').value=$('clip').value?'':channelsData.channels[$('pick').value-101][1]}
+async function saveStation(reset){
+ const id=$('pick').value
+ try{
+ await request('station?'+new URLSearchParams({id,name:$('cname').value,title:$('ctitle').value,source:$('clip').value,reset:reset?'1':'0'}))
+ signature='';await refresh();tune()
+ $('saved').textContent=id+' kaydedildi. Görüntünün değişmesi yaklaşık 30 saniye sürebilir.'
+ }catch(e){$('saved').textContent=e.message}
+}
+$('tune').onsubmit=e=>{e.preventDefault();saveStation(false)}
+$('restore').onclick=()=>{if(confirm('Seçili kanal ilk ayarlarına dönsün mü?'))saveStation(true)}
 function draw(data){
+ channelsData=data
+ const clips=data.items.filter(x=>!x.ad&&!x.remote&&/^[a-f0-9]{24}$/.test(x.id))
+ const sig=JSON.stringify([data.stations,clips])
+ if(sig!==signature){
+ const id=$('pick').value||'121', first=!signature, old=$('clip').value
+ $('pick').length=$('clip').length=0
+ data.channels.slice(1).forEach(([name],i)=>$('pick').add(new Option((102+i)+'  '+((data.stations[102+i]||{}).name||name),102+i)))
+ $('pick').value=id
+ $('clip').add(new Option('Kanalın kendi programı',''))
+ clips.forEach(x=>$('clip').add(new Option(x.name,x.id)))
+ if(first)tune();else $('clip').value=old
+ signature=sig
+ }
  if(!loaded){
   $('ytLinks').value=(data.youtube||[]).map(id=>'https://youtu.be/'+id).join('\n')
   $('ytMsg').textContent=data.youtube.length+' video'

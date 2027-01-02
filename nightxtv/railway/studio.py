@@ -1,3 +1,4 @@
+import network
 import youtube
 import remote
 from concurrent.futures import ThreadPoolExecutor
@@ -294,7 +295,25 @@ class API(BaseHTTPRequestHandler):
                 except OSError:return self.reply(500,error='Liste yazılamadı. Disk alanını kontrol et.')
                 videos[:]=ids
                 return self.reply(count=len(ids))
-            if op=='state':return self.reply(youtube=videos,items=[dict(id=y["id"],name=y["name"],band=y.get("band",""),title=y.get("title",""),ad=y["ad"],remote="url" in y) for y in [base]+items],now=now,busy=busy,notice=notice,volume=os.getenv('RAILWAY_VOLUME_MOUNT_PATH')==str(data),free=shutil.disk_usage(data).free//1048576)
+            if op=='station':
+                if key not in {str(i) for i in range(102,101+len(network.channels))}:return self.reply(400,error='Kanal bulunamadı')
+                config=network.config()
+                source=q.get('source','')
+                name=' '.join(q.get('name','').split())
+                title=' '.join(q.get('title','').split())
+                if q.get('reset')=='1':config.pop(key,None)
+                else:
+                    if not 0<len(name)<=28 or not 0<len(title)<=54:return self.reply(400,error='Ad ve başlık gerekli')
+                    if source:
+                        item=find(source)
+                        if not item or item['ad'] or 'url' in item:return self.reply(400,error='Yerel program seç')
+                        try:network.uploaded(source)
+                        except (OSError,ValueError):return self.reply(400,error='Video hazır değil')
+                    config[key]=dict(name=name,title=title,source=source)
+                try:network.publish(network.settings,json.dumps(config))
+                except OSError:return self.reply(500,error='Ayarlar kaydedilemedi')
+                return self.reply()
+            if op=='state':return self.reply(channels=[x[:2] for x in network.channels],stations=network.config(),youtube=videos,items=[dict(id=y["id"],name=y["name"],band=y.get("band",""),title=y.get("title",""),ad=y["ad"],remote="url" in y) for y in [base]+items],now=now,busy=busy,notice=notice,volume=os.getenv('RAILWAY_VOLUME_MOUNT_PATH')==str(data),free=shutil.disk_usage(data).free//1048576)
             x=find(key)
             if op=='label' and x and x!=base and not x['ad']:
                 choice=q.get('band','')
@@ -326,6 +345,8 @@ class API(BaseHTTPRequestHandler):
                 wake.set()
             elif x and x!=base and op in ('up','down','delete'):
                 if op=='delete':
+                    for number,station in network.config().items():
+                        if station.get('source')==key:return self.reply(409,error=f'Önce {number} kanalının kaynağını değiştir.')
                     if key in (now,target,resume and resume[0]):return self.reply(409,error='Önce başka programa geç.')
                     items.remove(x)
                     save()
