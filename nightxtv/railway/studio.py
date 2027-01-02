@@ -74,12 +74,36 @@ cooldown={}
 def band():
     hour=time.gmtime(time.time()+10800).tm_hour
     return next((k for k,(a,b) in bands.items() if a<=hour<b),'')
+catalog={
+    'haber':('Haber','Arşiv • 2 Ocak 2027'),
+    'bilim':('Bilim','Apollo 11'),
+    'oyun':('Oyun','Gök Adaları 01'),
+    'tarih':('Tarih','Çanakkale Cephesi'),
+}
+library={}
+def prepare_catalog():
+    marker=data/'nightx-catalog-v1.imported'
+    first=not marker.exists()
+    for slug,(category,title) in catalog.items():
+        key='builtin-'+slug
+        if not first and not find(key):continue
+        folder=Path(tempfile.mkdtemp())
+        seconds=convert(Path('catalog')/(slug+'.mp4'),folder,True)
+        library[key]=folder
+        if not find(key):
+            items.append(dict(id=key,name=title,ad=False,band=category,title=title,seconds=round(seconds)))
+    if first:
+        try:
+            save()
+            marker.touch()
+        except OSError:print('Katalog geçici olarak yüklendi.')
 def lineup():
     ready=[x for x in items if not x['ad'] and cooldown.get(x['id'],0)<time.monotonic()]
     active=band()
     selected=[x['id'] for x in ready if x.get('band','')==active]
     normal=[x['id'] for x in ready if not x.get('band')]
-    return selected or normal or ['base']
+    # Prefer the general list outside the scheduled blocks.
+    return selected or normal or [x['id'] for x in ready if x['id'] in library and x['id']!='builtin-haber'] or ['base']
 def following(key):
     ids=lineup()
     return ids[(ids.index(key)+1)%len(ids)] if key in ids else ids[0]
@@ -146,7 +170,7 @@ def broadcast():
             else:
                 if pending:pending[1].cancel()
                 cached=pending=future=None
-                clips=parts(fallback if now=='base' else data/now)
+                clips=parts(fallback if now=='base' else library.get(now,data/now))
         if future:
             try:
                 deadline=time.monotonic()+18
@@ -360,6 +384,7 @@ if __name__=='__main__':
         except (OSError,ValueError):
             print('Karma liste kaydedilemedi.')
     youtube.publish(live,videos)
+    prepare_catalog()
     server=ThreadingHTTPServer(('127.0.0.1',9090),API)
     threading.Thread(target=server.serve_forever,daemon=True).start()
     broadcast()
