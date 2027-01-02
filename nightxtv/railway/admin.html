@@ -23,7 +23,8 @@
 <p>En fazla 6 saat. Kalıcı diskte sadece bağlantı ve bilgiler saklanır. Her oynatmada ağ ve işlemci kullanılır. Drive kotası veya süresi dolan bağlantılar yayını etkileyebilir.</p></section>
 <section><h2>Video ekle</h2><form class="bar" id="upload"><input id="file" type="file" accept="video/mp4,.mp4" required><select id="type" aria-label="Video türü"><option value="0">Program</option><option value="1">Reklam</option></select><button class="primary" id="send">Yükle</button></form>
 <p>MP4 · En fazla 256 MB ve 60 dakika. Kanal logosu eklenir.</p><progress hidden id="progress" max="100"></progress><p id="status"></p><p id="storage"></p></section>
-<section><h2>Program sırası</h2><div id="programs"></div></section><section><h2>Reklamlar</h2><p>Reklam bitince program kaldığı yerden sürer.</p><div id="ads"></div></section>
+<section><h2>Program sırası</h2><p>Türkiye saatiyle her gün · Haber 08–10 · Bilim 10–14 · Oyun 14–18 · Tarih 18–20 · YouTube 20–00 (web)</p>
+<p>Kuşak boşsa genel sıra oynar. Genel sıra da boşsa kanal jeneriği döner. Ekran adı herkese görünür. Tarihli haberleri kendin güncelle.</p><div id="programs"></div></section><section><h2>Reklamlar</h2><p>Reklam bitince program kaldığı yerden sürer.</p><div id="ads"></div></section>
 </div></main>
 <script>
 const $=id=>document.getElementById(id)
@@ -71,6 +72,7 @@ function draw(data){
  $('addLink').disabled=$('send').disabled=!!data.busy||sending
  $('status').textContent=data.busy||data.notice
  $('storage').textContent=(data.volume?'Kalıcı disk':'Geçici disk • Yeniden dağıtımda yüklemeler silinebilir')+' · '+data.free+' MB boş'
+ if(document.querySelector("details[open]"))return
  let hash=JSON.stringify([data.items,data.now])
  if(last===hash)return
  last=hash
@@ -83,6 +85,17 @@ function draw(data){
  label.className='name'+(x===current?' active':'')
  label.textContent=(x===current?'● ':'')+x.name+(x.remote?'  •  Harici':'')
  row.append(label)
+ if(!ad&&x.id!=='base'){
+ const editor=document.createElement('details')
+ editor.innerHTML='<summary>Kuşak ve ekran adı</summary><select aria-label="Kuşak"><option value="">Genel</option><option>Haber</option><option>Bilim</option><option>Oyun</option><option>Tarih</option></select> <input maxlength="54" placeholder="Ekran adı"> <button>Kaydet</button>'
+ const band=editor.querySelector('select'),title=editor.querySelector('input')
+ band.value=x.band;title.value=x.title
+ editor.querySelector('summary').textContent=(x.band||'Genel')+' · '+(x.title||'Ekran adı belirle')
+ editor.querySelector('button').onclick=async()=>{
+ try{await request('label?id='+x.id+'&band='+encodeURIComponent(band.value)+'&title='+encodeURIComponent(title.value));editor.open=false;last='';refresh()}catch(e){fail(e)}
+ }
+ row.append(editor)
+ }
  function btn(text,op,css=''){const b=document.createElement('button');b.textContent=text;b.className=css;b.onclick=()=>act(op,x.id);row.append(b)}
  if(x!==current)btn(ad?'Reklamı başlat':'Şimdi oynat','play')
  if(x.id!=='base'){

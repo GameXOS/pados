@@ -15,7 +15,7 @@ db=data/'nightx.json'
 items=json.loads(db.read_text()) if db.exists() else []
 schedule=data/'youtube.json'
 videos=json.loads(schedule.read_text()) if schedule.exists() else []
-base=dict(id='base',name='Zihin Molası • 6 bölüm',ad=False)
+base=dict(id='base',name='NIGHTX TV • Jenerik',ad=False)
 lock=threading.RLock()
 wake=threading.Event()
 now='base'
@@ -69,9 +69,26 @@ def convert(src,dst,default=False,media=None,offset=0):
     return sum(d for d,p in pieces)
 def find(key):
     return next((x for x in [base]+items if x['id']==key),None)
+bands={'Haber':(8,10),'Bilim':(10,14),'Oyun':(14,18),'Tarih':(18,20)}
+cooldown={}
+def band():
+    hour=time.gmtime(time.time()+10800).tm_hour
+    return next((k for k,(a,b) in bands.items() if a<=hour<b),'')
+def lineup():
+    ready=[x for x in items if not x['ad'] and cooldown.get(x['id'],0)<time.monotonic()]
+    active=band()
+    selected=[x['id'] for x in ready if x.get('band','')==active]
+    normal=[x['id'] for x in ready if not x.get('band')]
+    return selected or normal or ['base']
 def following(key):
-    ids=['base']+[x['id'] for x in items if not x['ad']]
-    return ids[(ids.index(key)+1)%len(ids)] if key in ids else 'base'
+    ids=lineup()
+    return ids[(ids.index(key)+1)%len(ids)] if key in ids else ids[0]
+def public_title(item):
+    if item['ad']:return 'Reklam'
+    label=item.get('band','')
+    title=item.get('title','')
+    if label:return 'NightX '+label+(' • '+title if title else '')
+    return title or ('NIGHTX TV' if item==base else 'NightX • Program')
 def chunk(item,start):
     tmp=tempfile.TemporaryDirectory()
     with remote.gateway(item['url']) as url:
@@ -87,11 +104,18 @@ def broadcast():
     seq=int(time.time())
     disc=0
     pos=0
+    now=lineup()[0]
+    period=band()
+    titles={}
     cached=None
     pending=None
     cut=True
     while True:
         with lock:
+            if period!=band():
+                period=band()
+                if not target and not resume and now not in lineup():
+                    target=lineup()[0]
             if target=="resume":
                 (now,pos),resume=resume,None
                 target=None
@@ -135,6 +159,7 @@ def broadcast():
             except Exception:
                 with lock:
                     notice='Kaynak okunamadı, yedek yayına geçildi • '+item['name']
+                    cooldown[item['id']]=time.monotonic()+120
                     now,pos,resume='base',0,None
                     cut=True
                 continue
@@ -165,6 +190,11 @@ def broadcast():
             tmp=live/'index.tmp'
             tmp.write_text(text)
             tmp.replace(live/'stream.m3u8')
+            titles[filename]=public_title(item)
+            if len(titles)>15:titles.pop(next(iter(titles)))
+            tmp=live/'names.tmp'
+            tmp.write_text(json.dumps(titles))
+            tmp.replace(live/'names.json')
             seq+=1
             pos+=1
             cut=False
@@ -240,8 +270,14 @@ class API(BaseHTTPRequestHandler):
                 except OSError:return self.reply(500,error='Liste yazılamadı. Disk alanını kontrol et.')
                 videos[:]=ids
                 return self.reply(count=len(ids))
-            if op=='state':return self.reply(youtube=videos,items=[dict(id=y["id"],name=y["name"],ad=y["ad"],remote="url" in y) for y in [base]+items],now=now,busy=busy,notice=notice,volume=os.getenv('RAILWAY_VOLUME_MOUNT_PATH')==str(data),free=shutil.disk_usage(data).free//1048576)
+            if op=='state':return self.reply(youtube=videos,items=[dict(id=y["id"],name=y["name"],band=y.get("band",""),title=y.get("title",""),ad=y["ad"],remote="url" in y) for y in [base]+items],now=now,busy=busy,notice=notice,volume=os.getenv('RAILWAY_VOLUME_MOUNT_PATH')==str(data),free=shutil.disk_usage(data).free//1048576)
             x=find(key)
+            if op=='label' and x and x!=base and not x['ad']:
+                choice=q.get('band','')
+                if choice and choice not in bands:return self.reply(400,error='Geçersiz kuşak')
+                x.update(band=choice,title=q.get('title','').strip()[:54])
+                save()
+                return self.reply()
             if op=='link':
                 if shutil.disk_usage(data).free<1024**2:return self.reply(400,error='Diskte yer aç.')
                 if busy:return self.reply(409,error='Diğer işlem devam ediyor.')

@@ -6,9 +6,20 @@
 .youtube iframe{height:calc(100vh - 42px)}
 @media(max-height:350px){#brand{height:28px;padding-left:8px}#brand img{width:108px}.youtube iframe{height:calc(100vh - 28px)}}
 @media(max-height:227px){.youtube iframe{height:200px}}
+
+#station{position:absolute;right:3%;bottom:13%;display:flex;align-items:center;max-width:68%;font:bold clamp(12px,1.65vw,30px) Arial;background:rgba(5,13,29,.84);border-left:3px solid #58ecd6;border-radius:3px;padding:.6em .85em;pointer-events:none}
+#program{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#clock{font-variant-numeric:tabular-nums;color:#6ef9e1;margin-left:.8em;padding-left:.8em;border-left:1px solid #ffffff52}
+.youtube #station{top:0;bottom:auto;height:42px;padding:0 .45em;border:0;background:none;max-width:55%}
+#wide{top:3%;right:2%;left:auto;transform:none;color:white;background:#07142bcc;font-size:16px;padding:10px;opacity:0}
+#wide:focus,#wide:hover,body.awake #wide{opacity:1}
+.youtube #wide{display:none}
+@media(max-height:350px){.youtube #station{height:28px;font-size:11px}}
 </style>
 <div id="brand"><img src="/logo.png" alt="NIGHTX TV"></div>
 <div id="slot"></div><video id="v" controls playsinline></video><button id="play">NIGHTX TV ▶ İzle</button>
+<div id="station"><span id="program">NIGHTX TV</span><span id="clock"></span></div>
+<button id="wide">⛶ Tam ekran</button>
 <script src="https://cdn.jsdelivr.net/npm/hls.js@1.6.13/dist/hls.min.js"></script>
 <script>
 var b=document.getElementById('play'),v=document.getElementById('v'),h;
@@ -18,6 +29,7 @@ function normal(){
  if(v.canPlayType('application/vnd.apple.mpegurl'))v.src='stream.m3u8';
  else if(window.Hls&&Hls.isSupported()){
  h=new Hls();h.loadSource('stream.m3u8');h.attachMedia(v);
+ h.on(Hls.Events.FRAG_CHANGED,function(e,d){segment=d.frag.relurl;caption()});
  h.on(Hls.Events.ERROR,function(e,d){if(d.fatal)retry()});
  }else{b.innerText='Bu tarayıcı HLS desteklemiyor';return}
  var p=v.play();if(p&&p.catch)p.catch(retry)
@@ -64,7 +76,7 @@ function switchMode(){
  var active=inSlot(Date.now()+offset);
  if(!active)disabled=false;
  var next=active&&ids.length&&!disabled?'yt':'tv';
- document.body.className=next==='yt'?'youtube':'';
+ if(next==='yt')document.body.className='youtube';else if(document.body.className==='youtube')document.body.className='';
  v.style.height=next==='yt'?'calc(100vh - 42px)':'100vh';
  if(mode!==next)b.innerText=next==='yt'?'YouTube Kuşağı ▶ İzle':'NIGHTX TV ▶ İzle';
  if(!started||mode===next)return;
@@ -96,6 +108,33 @@ function poll(){
  };
  x.send()
 }
+var names={},segment='',wakeTimer;
+function caption(){
+ var files=Object.keys(names);
+ var name=names[segment]||names[files[files.length-1]]||'NIGHTX TV';
+ document.getElementById('program').textContent=document.body.className==='youtube'?'YouTube Kuşağı':name;
+ document.getElementById('clock').textContent=new Date(Date.now()+offset+10800000).toISOString().slice(11,16)
+}
+function titles(){
+ if(mode==='yt')return;
+ var r=new XMLHttpRequest();r.open('GET','/names.json');r.timeout=5000;
+ r.onload=function(){if(r.status===200){names=JSON.parse(r.responseText);caption()}};
+ r.send()
+}
+function showWide(){
+ if(document.body.className==='youtube')return;
+ document.body.className='awake';clearTimeout(wakeTimer);
+ wakeTimer=setTimeout(function(){if(document.body.className==='awake')document.body.className=''},3500)
+}
+document.getElementById('wide').onclick=function(){
+ var el=document.documentElement;
+ if(document.fullscreenElement)document.exitFullscreen();
+ else if(document.webkitFullscreenElement)document.webkitExitFullscreen();
+ else if(el.requestFullscreen)el.requestFullscreen();
+ else if(el.webkitRequestFullscreen)el.webkitRequestFullscreen()
+};
+document.addEventListener('mousemove',showWide);document.addEventListener('touchstart',showWide);document.addEventListener('keydown',showWide);
+titles();caption();setInterval(titles,4000);setInterval(caption,1000);
 poll();setInterval(poll,30000);
 setInterval(function(){switchMode()},1000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)poll()})
